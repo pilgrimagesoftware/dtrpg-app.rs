@@ -18,7 +18,9 @@ the panel stays focused on what's happening now or just happened.
 
 To keep the list on screen while you work, choose **Window > Open Activity in New
 Window**. It shows the same entries and progress as the panel. Choosing the item
-again brings that window forward, and closing it doesn't stop any downloads.
+again brings that window forward. Closing it doesn't stop downloads while another
+Libri window is open. If it's the last one, for example because you closed the
+main window first, closing it quits Libri, which stops them.
 
 ## Alert history
 
