@@ -22,6 +22,10 @@ again brings that window forward. Closing it doesn't stop downloads while anothe
 Libri window is open. If it's the last one, for example because you closed the
 main window first, closing it quits Libri, which stops them.
 
+To get a closed main window back on macOS, choose **Window > Show Library**, or
+**Show Library** from the Dock icon's menu. Downloads carry on. Windows and Linux
+keep the menu in the main window, so there's no way back without restarting.
+
 ## Alert history
 
 A separate overlay reading a durable, capped log of past error activity -

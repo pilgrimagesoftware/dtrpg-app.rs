@@ -4,7 +4,7 @@
 //! `wire_settings_inputs`) and the main window's own search/bulk/collection
 //! inputs (`build_misc_inputs`).
 
-use dtrpg_core::util::search::{TypedSearch, apply_typed};
+use dtrpg_core::util::search::{SearchQuery, TypedSearch, apply_typed};
 
 use super::*;
 
@@ -239,8 +239,16 @@ pub(super) fn build_misc_inputs(window: &mut gpui::Window, cx: &mut Context<Libr
                                 controller: &Entity<LibraryController>,
                                 settings: &Entity<SettingsController>)
                                 -> MiscInputs {
-    let search_input =
-        cx.new(|cx| InputState::new(window, cx).placeholder(t!("search.placeholder").to_string()));
+    // A reopened window's inputs start with what the controller is still
+    // filtering by.
+    let filtered_by = controller.read(cx).snapshot();
+    let search_text = SearchQuery::parse(&filtered_by.search_query).free_text()
+                                                                   .to_string();
+    let search_input = cx.new(|cx| {
+                             InputState::new(window, cx)
+            .placeholder(t!("search.placeholder").to_string())
+            .default_value(search_text)
+                         });
 
     let controller_for_search = controller.clone();
     cx.subscribe_in(&search_input,
@@ -277,6 +285,7 @@ pub(super) fn build_misc_inputs(window: &mut gpui::Window, cx: &mut Context<Libr
     let publisher_search_input =
         cx.new(|cx| {
             InputState::new(window, cx).placeholder(t!("search.publishers_placeholder").to_string())
+                                       .default_value(filtered_by.publisher_search_query.clone())
         });
     let controller_for_publisher_search = controller.clone();
     cx.subscribe(&publisher_search_input,
@@ -293,7 +302,7 @@ pub(super) fn build_misc_inputs(window: &mut gpui::Window, cx: &mut Context<Libr
 
     let collection_search_input = cx.new(|cx| {
                                         InputState::new(window, cx)
-            .placeholder(t!("search.collections_placeholder").to_string())
+            .placeholder(t!("search.collections_placeholder").to_string()).default_value(filtered_by.collection_search_query.clone())
                                     });
     let controller_for_collection_search = controller.clone();
     cx.subscribe(&collection_search_input,
