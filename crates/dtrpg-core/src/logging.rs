@@ -176,19 +176,35 @@ fn init_sentry_with(dsn: String, environment: String, release: String)
     }
 }
 
-/// Builds the `tracing` layer that forwards events to Sentry, generic over
-/// the concrete subscriber stack it's attached to (which differs between the
-/// two branches in [`init`]).
+/// Builds the `tracing` layer that forwards to Sentry, generic over the
+/// concrete subscriber stack it's attached to (which differs between the two
+/// branches in [`init`]).
+///
+/// INFO and above spans become transactions, ERROR events become issues, and
+/// WARN and INFO events become breadcrumbs. The individual layers capture every
+/// level unless filtered, so each filter here is load-bearing.
 ///
 /// Returns `None` when `active` is `false`, or unconditionally when the
 /// `sentry` feature is not compiled in.
 #[cfg(feature = "sentry")]
-fn sentry_layer<S>(active: bool) -> Option<sentry_tracing::SentryLayer<S>>
+fn sentry_layer<S>(active: bool) -> Option<impl tracing_subscriber::Layer<S>>
     where S: tracing::Subscriber + for<'a> tracing_subscriber::registry::LookupSpan<'a> {
-    active.then(sentry_tracing::layer)
+    use sentry_tracing::{BreadcrumbLayer, ErrorLayer, SpanLayer};
+    use tracing::Level;
+    use tracing_subscriber::Layer as _;
+    use tracing_subscriber::filter::{LevelFilter, filter_fn};
+
+    active.then(|| {
+              let breadcrumbs =
+                  filter_fn(|meta| matches!(*meta.level(), Level::WARN | Level::INFO));
+              // Breadcrumbs before errors, so an event carries what led to it.
+              vec![SpanLayer::new().with_filter(LevelFilter::INFO).boxed(),
+                   BreadcrumbLayer::new().with_filter(breadcrumbs).boxed(),
+                   ErrorLayer::new().with_filter(LevelFilter::ERROR).boxed()]
+          })
 }
 
-/// No-op stand-in for [`sentry_tracing::SentryLayer`] used when the `sentry`
+/// No-op stand-in for the Sentry layers, used when the `sentry`
 /// feature is not compiled in. Generic over `S` (like the real layer) so
 /// type inference at each `.with(sentry_layer(...))` call site resolves the
 /// same way regardless of which feature is active.
@@ -270,5 +286,29 @@ mod tests {
                                                "0.0.0".to_string());
         assert!(guard.is_some());
         assert!(matches!(status, SentryStatus::Active));
+    }
+
+    /// ERROR events become Sentry events, WARN and INFO ride along as
+    /// breadcrumbs, and DEBUG is dropped.
+    #[test]
+    #[cfg(feature = "sentry")]
+    fn sentry_layer_sends_errors_with_warn_and_info_breadcrumbs() {
+        let events = sentry::test::with_captured_events(|| {
+            let subscriber = tracing_subscriber::registry().with(sentry_layer(true));
+            tracing::subscriber::with_default(subscriber, || {
+                tracing::debug!("debug");
+                tracing::info!("info");
+                tracing::warn!("warn");
+                tracing::error!("error");
+            });
+        });
+
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].message.as_deref(), Some("error"));
+        let breadcrumbs: Vec<_> = events[0].breadcrumbs
+                                           .iter()
+                                           .filter_map(|b| b.message.as_deref())
+                                           .collect();
+        assert_eq!(breadcrumbs, ["info", "warn"]);
     }
 }
