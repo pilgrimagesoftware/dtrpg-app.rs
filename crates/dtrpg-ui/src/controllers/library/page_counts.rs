@@ -4,16 +4,23 @@
 use super::*;
 
 impl LibraryController {
-    /// Reads the page count of every downloaded file that has none recorded,
-    /// on a background thread, then refreshes the totals and redraws if any
-    /// were recorded. Reading a PDF takes long enough to stall a frame, so
-    /// nothing here runs on the UI thread but the refresh when it lands.
-    pub(super) fn count_pages(&self, cx: &mut Context<Self>) {
+    /// Counts the pages of `downloaded`, the item just downloaded, or if `None`
+    /// (at load) of every item still uncounted, so unreadable PDFs are retried
+    /// once per load. Runs on a background thread, as reading a PDF would stall
+    /// a frame, then redraws if the total may have changed.
+    pub(super) fn count_pages(&self, downloaded: Option<Arc<str>>, cx: &mut Context<Self>) {
         let library = Arc::clone(&self.library);
         cx.spawn(async move |this, cx| {
               let recorded = cx.background_executor()
                                .spawn(async move {
-                                   library.record_missing_page_counts(&StorageConfig::load())
+                                   let storage = StorageConfig::load();
+                                   match downloaded {
+                                       Some(id) => {
+                                           library.record_page_counts(&storage, &id);
+                                           true
+                                       }
+                                       None => library.record_missing_page_counts(&storage),
+                                   }
                                })
                                .await;
               if recorded {
