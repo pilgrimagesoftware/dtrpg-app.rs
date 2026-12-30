@@ -39,7 +39,7 @@ pub struct DeleteCollection {
 }
 
 // Window menu actions
-actions!(libri, [ShowActivity, ShowAlertHistory]);
+actions!(libri, [ShowActivity, OpenActivityWindow, ShowAlertHistory]);
 
 // Thin no-op action types for OS text-editing routing via OsAction
 actions!(libri, [Undo, Redo, Cut, Copy, Paste, SelectAll]);

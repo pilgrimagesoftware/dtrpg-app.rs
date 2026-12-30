@@ -13,12 +13,22 @@ use rust_i18n::t;
 use crate::controllers::activity::ActivityController;
 use crate::data::theme::ColorTokens;
 
-/// Renders the activity panel's content. The caller (the status bar's `Popover`
-/// wrapping the activity button) is responsible for anchoring and positioning
-/// this content relative to the trigger button.
+/// Where the activity list is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActivityPlacement {
+    /// Anchored to the status bar button: fixed width, capped height, and its
+    /// own header with a close control.
+    Popover,
+    /// Filling its own window, which has a title bar that names and closes it.
+    Window,
+}
+
+/// Renders the activity list. For [`ActivityPlacement::Popover`] the caller
+/// (the status bar's `Popover`) anchors and positions it.
 pub fn render_activity_panel(snap: &ActivitySnapshot, entity: Entity<ActivityController>,
-                             colors: &ColorTokens)
+                             colors: &ColorTokens, placement: ActivityPlacement)
                              -> AnyElement {
+    let in_popover = placement == ActivityPlacement::Popover;
     let border = colors.border;
     let text_primary = colors.text_primary;
     let text_secondary = colors.text_secondary;
@@ -31,29 +41,40 @@ pub fn render_activity_panel(snap: &ActivitySnapshot, entity: Entity<ActivityCon
     // No bg/border/shadow/rounding here — the enclosing `Popover` content
     // wrapper already supplies that framing (see `popover_style` in
     // `gpui-kit`); adding our own on top produced a nested double frame.
-    div().w(px(340.0))
+    div().map(|root| {
+             if in_popover {
+                 root.w(px(340.0))
+             }
+             else {
+                 root.size_full()
+             }
+         })
          .flex()
          .flex_col()
          // ── Header ────────────────────────────────────────────────────────
-         .child(div().flex()
-                     .items_center()
-                     .justify_between()
-                     .px(px(14.0))
-                     .py(px(8.0))
-                     .border_b_1()
-                     .border_color(border)
-                     .child(div().text_sm()
-                                 .font_weight(gpui::FontWeight::SEMIBOLD)
-                                 .text_color(text_primary)
-                                 .child(t!("activity.title")))
-                     .child(div().id("activity-close")
-                                 .text_xs()
-                                 .text_color(text_tertiary)
-                                 .cursor_pointer()
-                                 .child("x")
-                                 .on_click(move |_, _, cx| {
-                                     close_entity.update(cx, |a, cx| a.toggle_panel(cx));
-                                 })))
+         .children(in_popover.then(|| {
+                                 div().flex()
+                                      .items_center()
+                                      .justify_between()
+                                      .px(px(14.0))
+                                      .py(px(8.0))
+                                      .border_b_1()
+                                      .border_color(border)
+                                      .child(div().text_sm()
+                                                  .font_weight(gpui::FontWeight::SEMIBOLD)
+                                                  .text_color(text_primary)
+                                                  .child(t!("activity.title")))
+                                      .child(div().id("activity-close")
+                                                  .text_xs()
+                                                  .text_color(text_tertiary)
+                                                  .cursor_pointer()
+                                                  .child("x")
+                                                  .on_click(move |_, _, cx| {
+                                                      close_entity.update(cx, |a, cx| {
+                                                                      a.toggle_panel(cx)
+                                                                  });
+                                                  }))
+                             }))
          // ── Item list ─────────────────────────────────────────────────────
          .child(if snap.items.is_empty() {
                     render_empty(text_primary, text_tertiary)
@@ -68,7 +89,14 @@ pub fn render_activity_panel(snap: &ActivitySnapshot, entity: Entity<ActivityCon
                     // inner div just fills it via `size_full()`, which
                     // `Scrollable` already applies on its own.
                     div()
-                .max_h(px(400.0))
+                .map(|list| {
+                    if in_popover {
+                        list.max_h(px(400.0))
+                    }
+                    else {
+                        list.flex_1().min_h_0()
+                    }
+                })
                 .child(
                     div()
                         .flex()

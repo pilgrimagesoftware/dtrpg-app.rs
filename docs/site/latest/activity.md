@@ -16,6 +16,10 @@ An overlay listing in-progress and recently-completed background
 operations. Entries here expire on a timer once an operation finishes, so
 the panel stays focused on what's happening now or just happened.
 
+To keep the list on screen while you work, choose **Window > Open Activity in New
+Window**. It shows the same entries and progress as the panel. Choosing the item
+again brings that window forward, and closing it doesn't stop any downloads.
+
 ## Alert history
 
 A separate overlay reading a durable, capped log of past error activity -
