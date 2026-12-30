@@ -129,8 +129,8 @@ impl LibraryIndex {
         Ok(total(&self.conn)?)
     }
 
-    /// The ids of downloaded items whose files have not had their pages
-    /// counted.
+    /// The ids of downloaded items with no recorded pages, or with a PDF
+    /// recorded as 0 because it could not be read.
     ///
     /// # Errors
     ///

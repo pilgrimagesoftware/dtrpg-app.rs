@@ -142,6 +142,25 @@ fn a_file_that_cannot_be_read_is_counted_once_it_can_be() {
 }
 
 #[test]
+fn counting_one_item_does_not_retry_another() {
+    let setup = setup(None);
+    let other = downloaded_item("b");
+    setup.library
+         .index
+         .lock()
+         .unwrap()
+         .replace_all_items(&[setup.item.clone(), other.clone()])
+         .unwrap();
+    setup.library.record_missing_page_counts(&setup.storage);
+    write_pdf(&resolved_file_path(&setup.storage, &other, &other.files[0]),
+              3);
+
+    setup.library.record_page_counts(&setup.storage, "a");
+
+    assert_eq!(setup.library.item_by_id("b").unwrap().pages, 0);
+}
+
+#[test]
 fn a_count_survives_a_later_pass_that_cannot_read_the_file() {
     let setup = setup(Some(3));
     setup.library.record_page_counts(&setup.storage, "a");
