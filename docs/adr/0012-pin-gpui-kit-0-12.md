@@ -17,5 +17,6 @@ Pin `gpui-kit = "=0.12.0"`, `gpui-pre = "=0.3.15"` and `gpui-pre-platform = "=0.
 ## Consequences
 
 - Postillion 0.3.1 can be added without a second `gpui`.
+- `gpui-pre-macros` 0.3.15 needs Rust 1.100, so `rust-toolchain.toml` moves from 1.99.0 to 1.100.1 and the MSRV to 1.100.
 - The gpui-kit pin is exact, so later releases, including 1.x, need a deliberate bump that moves `gpui-pre` with it.
 - `Cargo.lock` lists the `gpui-fast` crates as optional dependencies, though they are not built.
