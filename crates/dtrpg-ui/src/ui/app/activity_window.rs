@@ -18,13 +18,8 @@ impl Global for ActivityWindowHandle {}
 
 /// Opens the activity window, or brings the open one to the front.
 pub fn open_activity_window(activity: Entity<ActivityController>, cx: &mut App) {
-    // Read when the deferred call runs, so two requests in one update open one
-    // window.
-    cx.defer(move |cx| {
-          let open = cx.try_global::<ActivityWindowHandle>()
-                       .map(|handle| handle.0);
-          focus_or_open(open, cx, move |cx| create_window(activity, cx));
-      });
+    let current = |cx: &App| cx.try_global::<ActivityWindowHandle>().map(|h| h.0);
+    focus_or_open(current, cx, move |cx| create_window(activity, cx));
 }
 
 #[allow(clippy::expect_used)]

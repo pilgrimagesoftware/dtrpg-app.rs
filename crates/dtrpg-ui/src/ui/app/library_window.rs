@@ -47,29 +47,42 @@ pub fn open_library_window(startup_api_key: Option<String>, cx: &mut App) {
 /// A reopened window shows the same controllers, so downloads and the loaded
 /// catalog carry over.
 pub fn show_library_window(cx: &mut App) {
-    let Some((view, window)) = cx.try_global::<LibraryWindowHandle>()
-                                 .map(|handle| (handle.view.clone(), handle.window))
-    else {
-        return;
-    };
-    focus_or_open(Some(window), cx, move |cx| {
-        view.update(cx, |view, cx| view.close_settings_window(cx));
+    let current = |cx: &App| cx.try_global::<LibraryWindowHandle>().map(|h| h.window);
+    focus_or_open(current, cx, |cx| {
+        let Some(view) = cx.try_global::<LibraryWindowHandle>()
+                           .map(|handle| handle.view.clone())
+        else {
+            return;
+        };
         let session = view.read(cx).session();
-        create_window(cx, move |window, cx| {
-            LibraryRootView::attach(window, cx, session, None)
-        });
+        open_then_close(cx,
+                        move |cx| {
+                            create_window(cx, move |window, cx| {
+                                LibraryRootView::attach(window, cx, session, None)
+                            });
+                        },
+                        move |cx| view.update(cx, |view, cx| view.close_settings_window(cx)));
         cx.activate(true);
     });
 }
 
-/// Activates `existing` if it is still open, and otherwise calls `open`.
+/// Opens the replacement window before closing the old one. The other order
+/// quits the app when the old one is the only window on screen.
+fn open_then_close(cx: &mut App, open: impl FnOnce(&mut App), close: impl FnOnce(&mut App)) {
+    open(cx);
+    close(cx);
+}
+
+/// Activates the window `current` returns if it is still open, and otherwise
+/// calls `open`.
 ///
 /// Takes effect after the current update: the request can come from the window
-/// itself, which cannot be updated while it is dispatching.
-pub(super) fn focus_or_open(existing: Option<WindowHandle<Root>>, cx: &mut App,
-                            open: impl FnOnce(&mut App) + 'static) {
+/// itself, which cannot be updated while it is dispatching. `current` runs then
+/// too, so that two requests in one update open one window.
+pub(super) fn focus_or_open(current: impl FnOnce(&App) -> Option<WindowHandle<Root>> + 'static,
+                            cx: &mut App, open: impl FnOnce(&mut App) + 'static) {
     cx.defer(move |cx| {
-          if let Some(window) = existing
+          if let Some(window) = current(cx)
              && window.update(cx, |_, window, _| window.activate_window())
                       .is_ok()
           {
