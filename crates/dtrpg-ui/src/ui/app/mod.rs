@@ -203,7 +203,7 @@ pub fn open_settings_window(settings: Entity<SettingsController>,
                 ..Default::default()
             }),
             window_bounds: Some(restore_settings_window_bounds(cx).unwrap_or_else(|| {
-                                                                WindowBounds::centered(window_size,
+                                                                WindowBounds::centered(None, window_size,
                                                                                        cx)
                                                             })),
             window_min_size: Some(SETTINGS_MIN_SIZE),

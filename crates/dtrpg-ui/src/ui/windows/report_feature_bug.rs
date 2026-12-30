@@ -123,7 +123,7 @@ pub fn open_report_feature_bug_window(cx: &mut App) -> WindowHandle<Root> {
                 traffic_light_position: Some(point(px(12.0), px(6.0))),
                 ..Default::default()
             }),
-            window_bounds: Some(WindowBounds::centered(window_size, cx)),
+            window_bounds: Some(WindowBounds::centered(None, window_size, cx)),
             is_resizable: false,
             is_minimizable: false,
             ..Default::default()

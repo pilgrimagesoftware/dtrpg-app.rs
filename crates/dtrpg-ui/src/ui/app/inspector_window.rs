@@ -42,11 +42,11 @@ pub fn open_inspector_window(item_id: Arc<str>, title: &str,
             TitlebarOptions { title: Some(title.to_owned().into()),
                               ..Default::default() },
         ),
-                                              window_bounds:
-                                                  window_bounds.or_else(|| {
-                                                      Some(WindowBounds::centered(default_size(),
+                                              window_bounds: window_bounds.or_else(|| {
+                                                                 Some(WindowBounds::centered(None,
+                                                                                  default_size(),
                                                                                   cx))
-                                                  }),
+                                                             }),
                                               ..Default::default() },
                               cx,
                               move |window, cx| {
