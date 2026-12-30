@@ -112,7 +112,10 @@ pub(crate) fn item_list_table(inspector: &Entity<InspectorController>,
                   });
 
     if let Some(selected_ix) = controller.read(cx).selected_item_file(entry_id) {
-        table.update(cx, |state, cx| state.set_selected_row(selected_ix, cx));
+        table.update(cx, |state, cx| {
+                 state.set_selected_row(selected_ix, cx);
+                 state.scroll_to_row(selected_ix, cx);
+             });
     }
 
     cx.subscribe(&table, {

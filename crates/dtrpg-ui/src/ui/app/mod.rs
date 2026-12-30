@@ -9,12 +9,11 @@ use gpui::*;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{Root, init};
 use rust_i18n::t;
-use tracing::{debug, warn};
+use tracing::warn;
 
 use crate::controllers::library::LibraryController;
 use crate::controllers::settings::SettingsController;
 use crate::ui::actions::*;
-use crate::ui::views::root::LibraryRootView;
 use crate::ui::windows::about::AboutWindowView;
 use crate::ui::windows::settings::SettingsWindowView;
 use crate::util::init::init_globals;
@@ -69,82 +68,6 @@ impl Global for CollectionsServiceFactory {}
 pub struct LoginServiceFactory(pub Box<dyn Fn() -> Box<dyn LoginService> + Send + Sync + 'static>);
 
 impl Global for LoginServiceFactory {}
-
-/// Handle to the library window and its root view, set once the window opens.
-///
-/// Lets app-level action fallbacks in [`setup`] (registered via `cx.on_action`,
-/// which fire regardless of which element currently has keyboard focus) reach
-/// the library window's state even when no element in its focus/dispatch path
-/// owns the relevant `on_action` handler — see the
-/// `ShowSettings`/`ShowActivity`/ `ShowAlertHistory`/`AddCollection` fallbacks
-/// below.
-struct LibraryWindowHandle {
-    view:   Entity<LibraryRootView>,
-    window: WindowHandle<Root>,
-}
-
-impl Global for LibraryWindowHandle {}
-
-/// Opens the library window in the unauthenticated state.
-///
-/// The window opens immediately. If `startup_api_key` is `Some`, the root view
-/// kicks off a background re-authentication and transitions to authenticated on
-/// success.
-///
-/// # Panics
-///
-/// Panics if the window cannot be opened or if `ServiceFactory` has not been
-/// set.
-#[allow(clippy::expect_used)]
-pub fn open_library_window(startup_api_key: Option<String>, cx: &mut App) {
-    let service = (cx.global::<ServiceFactory>().0)(None);
-    let collections_service = (cx.global::<CollectionsServiceFactory>().0)(None);
-    let window_bounds = restore_library_window_bounds(cx);
-    debug!(?window_bounds, "opening library window");
-    let (window, view) = gpui_kit::open_window(
-        WindowOptions {
-            titlebar: Some(TitlebarOptions {
-                title: Some(t!("sidebar.app_name").to_string().into()),
-                appears_transparent: true,
-                // Vertically centers the traffic lights within
-                // `title_bar_view::render_title_bar`'s 44px-tall custom
-                // row — macOS's own default position assumes the
-                // standard ~28px system title bar, which sits the
-                // buttons noticeably above center in our taller row.
-                traffic_light_position: Some(point(px(12.0), px(14.0))),
-            }),
-            window_bounds,
-            // The title bar draws the window controls itself (see
-            // `title_bar_view`), so ask X11 for client-side decorations as
-            // Wayland already gives by default. The platform may decline, in
-            // which case the title bar leaves the controls to the window
-            // manager.
-            #[cfg(target_os = "linux")]
-            window_decorations: Some(WindowDecorations::Client),
-            ..Default::default()
-        },
-        cx,
-        |window, cx| {
-            window.on_window_should_close(cx, move |window, _cx| {
-                save_library_window_bounds(window);
-                true
-            });
-            cx.new(|cx| {
-                LibraryRootView::new(window, cx, service, collections_service, startup_api_key)
-            })
-        },
-    )
-    .expect("failed to open library window");
-    // `gpui_kit::open_window` wraps `view` in a `Root` internally (see
-    // `ui/views/root_view.rs`'s `Render` impl: `Root` composes the
-    // dialog/sheet/notification layers on top of our view automatically),
-    // so the window's actual root entity type is `Root`, not
-    // `LibraryRootView` — downcast to recover a typed handle for
-    // `AddCollection`'s dialog-opening path below.
-    let window = window.downcast::<Root>()
-                       .expect("open_window's root entity is always Root");
-    cx.set_global(LibraryWindowHandle { view, window });
-}
 
 /// The smallest the settings window can be resized to: wide enough for its
 /// page list beside a page's content, and tall enough for a page's first
@@ -203,7 +126,7 @@ pub fn open_settings_window(settings: Entity<SettingsController>,
                 ..Default::default()
             }),
             window_bounds: Some(restore_settings_window_bounds(cx).unwrap_or_else(|| {
-                                                                WindowBounds::centered(window_size,
+                                                                WindowBounds::centered(None, window_size,
                                                                                        cx)
                                                             })),
             window_min_size: Some(SETTINGS_MIN_SIZE),
@@ -239,16 +162,19 @@ pub fn open_settings_window(settings: Entity<SettingsController>,
 /// Panics if the window cannot be opened.
 #[allow(clippy::expect_used)]
 mod about;
+mod activity_window;
 mod cover_viewer;
 mod inspector_window;
+mod library_window;
 mod window_bounds;
 
 pub use about::open_about_window;
+pub use activity_window::open_activity_window;
 pub use cover_viewer::open_cover_viewer_window;
-pub use inspector_window::{
-    ShuttingDown, open_inspector_window, remember_window, show_library_window,
-};
-use window_bounds::{restore_library_window_bounds, restore_settings_window_bounds};
+pub use inspector_window::{ShuttingDown, open_inspector_window, remember_window};
+use library_window::LibraryWindowHandle;
+pub use library_window::{open_library_window, show_library_window};
+use window_bounds::restore_settings_window_bounds;
 pub use window_bounds::{
     save_library_window_bounds, save_library_window_bounds_soon, save_settings_window_bounds,
     save_settings_window_bounds_soon,
@@ -291,6 +217,7 @@ pub fn setup(cx: &mut App) {
           cx.set_global(ShuttingDown);
           cx.quit();
       });
+    cx.on_action::<ShowLibrary>(|_, cx| show_library_window(cx));
     cx.on_action::<HideApplication>(|_, cx| cx.hide());
     cx.on_action::<HideOthers>(|_, cx| cx.hide_other_apps());
     // About and "Report a Feature/Bug" open from the library view. Their
@@ -352,6 +279,14 @@ pub fn setup(cx: &mut App) {
               return;
           };
           view.update(cx, |view, cx| view.show_activity(cx));
+      });
+    cx.on_action::<OpenActivityWindow>(|_, cx| {
+          let Some(activity) = cx.try_global::<LibraryWindowHandle>()
+                                 .map(|h| h.view.read(cx).activity())
+          else {
+              return;
+          };
+          open_activity_window(activity, cx);
       });
     cx.on_action::<ShowAlertHistory>(|_, cx| {
           let Some(view) = cx.try_global::<LibraryWindowHandle>()

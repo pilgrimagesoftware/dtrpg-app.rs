@@ -93,6 +93,22 @@ impl LibraryRootView {
         self.show_settings(cx);
     }
 
+    /// Closes the settings window. Its file opener field reports to the view
+    /// that opened it, so it must not outlive that view.
+    pub(crate) fn close_settings_window(&mut self, cx: &mut Context<Self>) {
+        if let Some(window) = self.settings_window.take()
+           && window.update(cx, |_, window, _| window.remove_window())
+                    .is_ok()
+        {
+            self.settings.update(cx, |ctrl, cx| ctrl.close(cx));
+        }
+    }
+
+    /// The controller holding in-progress and recent operations.
+    pub(crate) fn activity(&self) -> Entity<ActivityController> {
+        self.activity.clone()
+    }
+
     /// Toggles the Activity panel. See [`Self::show_settings`] for why this
     /// is a method rather than inline closure logic.
     pub(crate) fn show_activity(&mut self, cx: &mut Context<Self>) {

@@ -42,11 +42,11 @@ pub fn open_inspector_window(item_id: Arc<str>, title: &str,
             TitlebarOptions { title: Some(title.to_owned().into()),
                               ..Default::default() },
         ),
-                                              window_bounds:
-                                                  window_bounds.or_else(|| {
-                                                      Some(WindowBounds::centered(default_size(),
+                                              window_bounds: window_bounds.or_else(|| {
+                                                                 Some(WindowBounds::centered(None,
+                                                                                  default_size(),
                                                                                   cx))
-                                                  }),
+                                                             }),
                                               ..Default::default() },
                               cx,
                               move |window, cx| {
@@ -71,17 +71,6 @@ pub fn open_inspector_window(item_id: Arc<str>, title: &str,
     // `Root`.
     window.downcast::<Root>()
           .expect("open_window's root entity is always Root")
-}
-
-/// Brings the library window to the front, if it is open.
-pub fn show_library_window(cx: &mut App) {
-    let Some(window) = cx.try_global::<super::LibraryWindowHandle>()
-                         .map(|handle| handle.window)
-    else {
-        return;
-    };
-    // The window may have been closed; there is then nothing to bring forward.
-    let _ = window.update(cx, |_, window, _| window.activate_window());
 }
 
 /// Size of an inspector window that has no saved place: wide enough for the

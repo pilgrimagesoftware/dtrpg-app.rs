@@ -1,4 +1,21 @@
 
+## 1.3.0 - 2026-12-30
+
+### Added
+- Open download activity in its own window
+
+
+### Fixed
+- Recount PDFs that could not be read
+- Retry unreadable PDFs only at load
+- Scroll the restored file selection into view
+- Correct activity window docs and doc comment placement
+- Replace deprecated Sentry tracing layer
+- Reopen the library window after it is closed
+- Open the library before closing Settings
+
+
+
 ## 1.2.1 - 2026-11-24
 
 ### Fixed

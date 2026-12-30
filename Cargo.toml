@@ -14,11 +14,10 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "1.2.1"
+version = "1.3.0"
 edition = "2024"
-description = "DriveThruRPG desktop frontend in Rust"
 license = "MIT"
-rust-version = "1.99"
+rust-version = "1.100"
 
 [workspace.lints.rust]
 unsafe_code           = "deny"
@@ -47,12 +46,12 @@ interprocess = { version = "2", features = ["tokio"] }
 uuid = { version = "1", features = ["v4"] }
 # gpui-kit forks zed-industries/zed's gpui under its own package family
 # (gpui-pre, gpui-pre-platform, gpui-pre-macros) — pinned to the exact
-# version gpui-kit 0.8.0 itself depends on, so our Context/Window/App/Global
+# version gpui-kit 0.12.0 itself depends on, so our Context/Window/App/Global
 # types are the *same* types gpui-kit's widgets use, not merely
 # structurally similar ones. See docs/adr/0001-migrate-to-gpui-kit.md.
-gpui = { package = "gpui-pre", version = "=0.3.9" }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.9", features = ["font-kit", "wayland", "x11"] }
-gpui-kit = "0.8"
+gpui = { package = "gpui-pre", version = "=0.3.15" }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.15", features = ["font-kit", "wayland", "x11"] }
+gpui-kit = "=0.12.0"
 cocoa = "=0.27.0"
 cocoa-foundation = "=0.2.1"
 core-foundation = "=0.10.1"
@@ -79,7 +78,7 @@ bzip2 = "0.6.1"
 # fails to launch: the dylib is absent, or rejected by library validation.
 xz2 = { version = "0.1.7", features = ["static"] }
 zip = { version = "9.0.1", default-features = false, features = ["deflate"] }
-lopdf = { version = "0.46.0", default-features = false }
+lopdf = { version = "0.48.0", default-features = false }
 tempfile = "3.27.0"
 # File-system tags: extended attributes (macOS and Linux) and the binary
 # property list macOS stores user tags in.

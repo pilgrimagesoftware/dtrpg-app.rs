@@ -208,8 +208,22 @@ pub struct LibraryRootView {
     menu_bar:                    Option<Entity<AppMenuBar>>,
 }
 
+/// What outlives the library window: the controllers, which run downloads and
+/// syncs, and the other windows the view keeps track of.
+#[derive(Clone)]
+pub(crate) struct Session {
+    controller:                 Entity<LibraryController>,
+    settings:                   Entity<SettingsController>,
+    activity:                   Entity<ActivityController>,
+    auth_state:                 Entity<AuthStateController>,
+    report_feature_bug_window:  Option<WindowHandle<Root>>,
+    about_window:               Option<WindowHandle<Root>>,
+    inspector_windows:          HashMap<Arc<str>, WindowHandle<Root>>,
+    pending_inspector_restores: Vec<InspectorWindowPref>,
+}
+
 impl LibraryRootView {
-    /// Constructs the root view and wires up the controller subscriptions.
+    /// Constructs the controllers and the root view over them.
     ///
     /// If `startup_api_key` is `Some`, a background re-authentication is
     /// started immediately. The window always opens in the unauthenticated
@@ -219,11 +233,48 @@ impl LibraryRootView {
                collections_service: Box<dyn CollectionsService>, startup_api_key: Option<String>)
                -> Self {
         let activity = cx.new(|_| ActivityController::new());
-        let inspector = cx.new(|_| InspectorController::new(InspectorPlacement::Docked));
         let controller =
             cx.new(|cx| LibraryController::new(service, collections_service, activity.clone(), cx));
         let login_service = cx.global::<LoginServiceFactory>().0();
         let settings = cx.new(|cx| SettingsController::new(login_service, cx));
+        let auth_state = cx.new(|_| AuthStateController::new(AuthState::Unauthenticated));
+        let session = Session { controller,
+                                settings,
+                                activity,
+                                auth_state,
+                                report_feature_bug_window: None,
+                                about_window: None,
+                                inspector_windows: HashMap::new(),
+                                pending_inspector_restores: inspector_windows::windows_to_reopen() };
+        Self::attach(window, cx, session, startup_api_key)
+    }
+
+    /// The parts of this view a replacement window takes over.
+    pub(crate) fn session(&self) -> Session {
+        Session { controller:                 self.controller.clone(),
+                  settings:                   self.settings.clone(),
+                  activity:                   self.activity.clone(),
+                  auth_state:                 self.auth_state.clone(),
+                  report_feature_bug_window:  self.report_feature_bug_window,
+                  about_window:               self.about_window,
+                  inspector_windows:          self.inspector_windows.clone(),
+                  pending_inspector_restores: self.pending_inspector_restores.clone(), }
+    }
+
+    /// Binds a root view in `window` to an existing session's controllers, and
+    /// wires up its inputs and subscriptions.
+    pub(crate) fn attach(window: &mut gpui::Window, cx: &mut Context<Self>, session: Session,
+                         startup_api_key: Option<String>)
+                         -> Self {
+        let Session { controller,
+                      settings,
+                      activity,
+                      auth_state,
+                      report_feature_bug_window,
+                      about_window,
+                      inspector_windows,
+                      pending_inspector_restores, } = session;
+        let inspector = cx.new(|_| InspectorController::new(InspectorPlacement::Docked));
 
         wiring_inputs::wire_settings_inputs(window, cx, &settings);
         wiring_number_inputs::wire_text_scale_input(window, cx, &controller, &settings);
@@ -235,7 +286,6 @@ impl LibraryRootView {
                                                   settings.clone(),
                                                   inspector.clone())
                              });
-        let auth_state = cx.new(|_| AuthStateController::new(AuthState::Unauthenticated));
         let root_focus = cx.focus_handle();
         root_focus.focus(window, cx);
 
@@ -311,10 +361,10 @@ impl LibraryRootView {
                bounds_debounce: Debounce::new(),
                root_focus,
                settings_window: None,
-               report_feature_bug_window: None,
-               about_window: None,
-               inspector_windows: HashMap::new(),
-               pending_inspector_restores: inspector_windows::windows_to_reopen(),
+               report_feature_bug_window,
+               about_window,
+               inspector_windows,
+               pending_inspector_restores,
                search_input: misc.search_input,
                collection_name_input: misc.collection_name_input,
                file_opener_extension_input: misc.file_opener_extension_input,
