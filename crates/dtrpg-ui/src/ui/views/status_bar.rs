@@ -36,7 +36,7 @@ use crate::controllers::library::LibraryController;
 use crate::data::theme::ColorTokens;
 use crate::data::theme_catalog::{ThemeCatalog, ThemeId, theme_label};
 use crate::i18n::locale::Locale;
-use crate::ui::views::activity_panel::render_activity_panel;
+use crate::ui::views::activity_panel::{ActivityPlacement, render_activity_panel};
 use crate::ui::views::alert_history::render_alert_history_panel;
 use crate::util::pluralize::pluralize;
 use crate::util::size::size_format;
@@ -205,6 +205,7 @@ pub fn render_status_bar(snap: StatusBarSnapshot, entity: Entity<LibraryControll
             activity_snap,
             activity.clone(),
             colors,
+            ActivityPlacement::Popover,
         ));
 
     let has_unread_alert = alert_snap.has_unread;

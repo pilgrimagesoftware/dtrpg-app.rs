@@ -93,6 +93,11 @@ impl LibraryRootView {
         self.show_settings(cx);
     }
 
+    /// The controller holding in-progress and recent operations.
+    pub(crate) fn activity(&self) -> Entity<ActivityController> {
+        self.activity.clone()
+    }
+
     /// Toggles the Activity panel. See [`Self::show_settings`] for why this
     /// is a method rather than inline closure logic.
     pub(crate) fn show_activity(&mut self, cx: &mut Context<Self>) {

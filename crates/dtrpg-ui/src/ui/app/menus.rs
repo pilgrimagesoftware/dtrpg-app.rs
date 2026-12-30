@@ -165,6 +165,10 @@ pub fn build_menus_for(kind: PlatformKind, state: &ViewMenuState) -> Vec<Menu> {
             MenuItem::separator(),
             MenuItem::action(t!("menu.window_show_activity").to_string(), ShowActivity),
             MenuItem::action(
+                t!("menu.window_open_activity").to_string(),
+                OpenActivityWindow,
+            ),
+            MenuItem::action(
                 t!("menu.window_show_alert_history").to_string(),
                 ShowAlertHistory,
             ),

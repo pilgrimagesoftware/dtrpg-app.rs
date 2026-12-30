@@ -239,11 +239,13 @@ pub fn open_settings_window(settings: Entity<SettingsController>,
 /// Panics if the window cannot be opened.
 #[allow(clippy::expect_used)]
 mod about;
+mod activity_window;
 mod cover_viewer;
 mod inspector_window;
 mod window_bounds;
 
 pub use about::open_about_window;
+pub use activity_window::open_activity_window;
 pub use cover_viewer::open_cover_viewer_window;
 pub use inspector_window::{
     ShuttingDown, open_inspector_window, remember_window, show_library_window,
@@ -352,6 +354,14 @@ pub fn setup(cx: &mut App) {
               return;
           };
           view.update(cx, |view, cx| view.show_activity(cx));
+      });
+    cx.on_action::<OpenActivityWindow>(|_, cx| {
+          let Some(activity) = cx.try_global::<LibraryWindowHandle>()
+                                 .map(|h| h.view.read(cx).activity())
+          else {
+              return;
+          };
+          open_activity_window(activity, cx);
       });
     cx.on_action::<ShowAlertHistory>(|_, cx| {
           let Some(view) = cx.try_global::<LibraryWindowHandle>()
