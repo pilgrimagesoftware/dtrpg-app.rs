@@ -9,8 +9,9 @@ use crate::util::pdf_pages::pdf_page_count;
 
 impl Library {
     /// Reads the page count of each downloaded file of `item_id` from the file,
-    /// and records it, replacing what was recorded. A file that is not a PDF,
-    /// or cannot be read, is recorded with 0 pages so it is not read again.
+    /// and records it, replacing what was recorded. A file that is not a PDF is
+    /// recorded with 0 pages. A PDF that cannot be read keeps any count it
+    /// already has, and is read again later if it has none.
     ///
     /// Opens every file, so it belongs on a background thread. A failure to
     /// write is logged, not returned: the record is rebuilt by
@@ -49,8 +50,8 @@ impl Library {
     }
 
     /// Records page counts for downloaded items that have none, which are those
-    /// downloaded before page counts were recorded. Returns whether any were
-    /// recorded, so the caller knows the totals changed.
+    /// downloaded before page counts were recorded or with a PDF that could not
+    /// be read. Returns whether the total changed.
     ///
     /// Opens the files, so it belongs on a background thread.
     #[track_caller]
@@ -61,10 +62,21 @@ impl Library {
                           .downloaded_items_without_pages()
                           .map_err(|error| tracing::warn!(%error, "library index query failed"))
                           .unwrap_or_default();
+        let before = self.recorded_page_total();
         for item_id in &missing {
             self.record_page_counts(storage, item_id);
         }
-        !missing.is_empty()
+        self.recorded_page_total() != before
+    }
+
+    #[track_caller]
+    fn recorded_page_total(&self) -> u64 {
+        self.index
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .total_pages()
+            .map_err(|error| tracing::warn!(%error, "library index query failed"))
+            .unwrap_or_default()
     }
 }
 

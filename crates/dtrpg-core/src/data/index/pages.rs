@@ -8,12 +8,21 @@ use super::{IndexError, LibraryIndex};
 use crate::catalog_scan;
 
 /// Replaces what is recorded for `item_id` with `pages`, pairs of a file's name
-/// and its page count.
+/// and its page count. A count of 0 does not replace a count already recorded:
+/// it usually means the file's volume is offline, not that the pages are gone.
 fn set(conn: &mut Connection, item_id: &str, pages: &[(String, u32)]) -> rusqlite::Result<()> {
     let transaction = conn.transaction()?;
+    let recorded: HashMap<String, u32> =
+        transaction.prepare("SELECT file_name, pages FROM file_pages WHERE item_id = ?1")?
+                   .query_map(params![item_id], |row| Ok((row.get(0)?, row.get(1)?)))?
+                   .collect::<rusqlite::Result<_>>()?;
     transaction.execute("DELETE FROM file_pages WHERE item_id = ?1",
                         params![item_id])?;
     for (file_name, count) in pages {
+        let count = match count {
+            0 => recorded.get(file_name).copied().unwrap_or(0),
+            read => *read,
+        };
         transaction.execute(
                             "INSERT INTO file_pages (item_id, file_name, pages)
              VALUES (?1, ?2, ?3)",
@@ -60,14 +69,20 @@ fn total(conn: &Connection) -> rusqlite::Result<u64> {
     Ok(u64::try_from(pages).unwrap_or_default())
 }
 
-/// The ids of downloaded items whose files have not had their pages counted.
+/// The ids of downloaded items whose files have not had their pages counted,
+/// including those with a PDF that could not be read last time.
+// ponytail: a corrupt PDF is parsed again on every pass; record a failure
+// count if that ever shows up in load time.
 #[track_caller]
 fn downloaded_without_pages(conn: &Connection) -> rusqlite::Result<Vec<String>> {
     catalog_scan!();
     let mut statement = conn.prepare(
                                      "SELECT id FROM items
          WHERE status = 'downloaded'
-         AND id NOT IN (SELECT item_id FROM file_pages)",
+         AND (id NOT IN (SELECT item_id FROM file_pages)
+              OR id IN (SELECT p.item_id FROM file_pages p
+                        JOIN files f ON f.item_id = p.item_id AND f.name = p.file_name
+                        WHERE p.pages = 0 AND f.format = 'PDF' COLLATE NOCASE))",
     )?;
     statement.query_map([], |row| row.get(0))?.collect()
 }
@@ -114,8 +129,8 @@ impl LibraryIndex {
         Ok(total(&self.conn)?)
     }
 
-    /// The ids of downloaded items whose files have not had their pages
-    /// counted.
+    /// The ids of downloaded items with no recorded pages, or with a PDF
+    /// recorded as 0 because it could not be read.
     ///
     /// # Errors
     ///
