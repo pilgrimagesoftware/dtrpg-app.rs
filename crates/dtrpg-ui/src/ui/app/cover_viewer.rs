@@ -35,7 +35,9 @@ pub fn open_cover_viewer_window(item: LibraryItem, controller: Entity<LibraryCon
                                                                              Some(title.into()),
                                                                          ..Default::default() }),
                                               window_bounds:
-                                                  Some(WindowBounds::centered(window_size, cx)),
+                                                  Some(WindowBounds::centered(None,
+                                                                              window_size,
+                                                                              cx)),
                                               window_min_size: Some(MIN_SIZE),
                                               ..Default::default() },
                               cx,

@@ -14,7 +14,7 @@ pub fn open_about_window(cx: &mut App) -> WindowHandle<Root> {
                 appears_transparent: true,
                 ..Default::default()
             }),
-            window_bounds: Some(WindowBounds::centered(window_size, cx)),
+            window_bounds: Some(WindowBounds::centered(None, window_size, cx)),
             is_resizable: false,
             is_minimizable: false,
             ..Default::default()
