@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use lopdf::{Document, Object, Stream, dictionary};
@@ -68,6 +68,8 @@ struct Setup {
     library: Arc<Library>,
     storage: StorageConfig,
     item:    LibraryItem,
+    /// Data and cache directories, to open the same library again.
+    dirs:    (PathBuf, PathBuf),
 }
 
 fn setup(pdf_pages: Option<usize>) -> Setup {
@@ -77,10 +79,10 @@ fn setup(pdf_pages: Option<usize>) -> Setup {
     if let Some(pages) = pdf_pages {
         write_pdf(&resolved_file_path(&storage, &item, &item.files[0]), pages);
     }
-    let datadir = tempfile::tempdir().unwrap();
-    let cachedir = tempfile::tempdir().unwrap();
+    let datadir = tempfile::tempdir().unwrap().keep();
+    let cachedir = tempfile::tempdir().unwrap().keep();
     let (library, _work, _sync) =
-        Library::open(datadir.keep(), cachedir.keep(), &storage).expect("open library");
+        Library::open(datadir.clone(), cachedir.clone(), &storage).expect("open library");
     library.index
            .lock()
            .unwrap()
@@ -88,7 +90,8 @@ fn setup(pdf_pages: Option<usize>) -> Setup {
            .unwrap();
     Setup { library: Arc::new(library),
             storage,
-            item }
+            item,
+            dirs: (datadir, cachedir) }
 }
 
 #[test]
@@ -127,12 +130,43 @@ fn the_count_stays_when_the_item_is_written_again() {
 }
 
 #[test]
-fn a_file_that_cannot_be_read_counts_zero_and_is_not_read_again() {
+fn a_file_that_cannot_be_read_is_counted_once_it_can_be() {
     let setup = setup(None);
+    assert!(!setup.library.record_missing_page_counts(&setup.storage));
+
+    write_pdf(&resolved_file_path(&setup.storage, &setup.item, &setup.item.files[0]),
+              3);
 
     assert!(setup.library.record_missing_page_counts(&setup.storage));
-    assert!(!setup.library.record_missing_page_counts(&setup.storage));
-    assert_eq!(setup.library.item_by_id("a").unwrap().pages, 0);
+    assert_eq!(setup.library.item_by_id("a").unwrap().pages, 3);
+}
+
+#[test]
+fn a_count_survives_a_later_pass_that_cannot_read_the_file() {
+    let setup = setup(Some(3));
+    setup.library.record_page_counts(&setup.storage, "a");
+    std::fs::remove_file(resolved_file_path(&setup.storage,
+                                            &setup.item,
+                                            &setup.item.files[0])).unwrap();
+
+    setup.library.record_page_counts(&setup.storage, "a");
+
+    assert_eq!(setup.library.item_by_id("a").unwrap().pages, 3);
+}
+
+#[test]
+fn the_total_is_the_same_after_the_index_is_reopened() {
+    let setup = setup(Some(3));
+    setup.library.record_missing_page_counts(&setup.storage);
+    let storage = setup.storage;
+    let (datadir, cachedir) = setup.dirs;
+    drop(setup.library);
+
+    let (library, _work, _sync) = Library::open(datadir, cachedir, &storage).expect("reopen");
+    library.record_missing_page_counts(&storage);
+    library.refresh_section_counts(0, 30);
+
+    assert_eq!(library.total_pages(), 3);
 }
 
 #[test]
