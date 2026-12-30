@@ -26,6 +26,10 @@ pub fn build_menus(state: &ViewMenuState) -> Vec<Menu> {
 pub fn install_menus(cx: &mut App, state: &ViewMenuState) {
     cx.set_menus(build_menus(state));
     if Platform.kind() == PlatformKind::MacOs {
+        // A Dock click only reopens when no window is on screen, so the Dock
+        // menu offers the library too.
+        cx.set_dock_menu(vec![MenuItem::action(t!("menu.window_show_library").to_string(),
+                                               ShowLibrary)]);
         return;
     }
     let owned = build_menus(state).into_iter().map(Menu::owned).collect();
@@ -163,6 +167,7 @@ pub fn build_menus_for(kind: PlatformKind, state: &ViewMenuState) -> Vec<Menu> {
             MenuItem::action(t!("menu.window_minimize").to_string(), Minimize),
             MenuItem::action(t!("menu.window_zoom").to_string(), Zoom),
             MenuItem::separator(),
+            MenuItem::action(t!("menu.window_show_library").to_string(), ShowLibrary),
             MenuItem::action(t!("menu.window_show_activity").to_string(), ShowActivity),
             MenuItem::action(
                 t!("menu.window_open_activity").to_string(),

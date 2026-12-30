@@ -7,6 +7,7 @@ use gpui::{
 use gpui_kit::component::Root;
 use rust_i18n::t;
 
+use super::library_window::focus_or_open;
 use crate::controllers::activity::ActivityController;
 use crate::ui::windows::activity::ActivityWindowView;
 
@@ -16,20 +17,13 @@ struct ActivityWindowHandle(WindowHandle<Root>);
 impl Global for ActivityWindowHandle {}
 
 /// Opens the activity window, or brings the open one to the front.
-///
-/// Takes effect after the current update: the request can come from the
-/// activity window itself, which cannot be updated while it is dispatching.
 pub fn open_activity_window(activity: Entity<ActivityController>, cx: &mut App) {
+    // Read when the deferred call runs, so two requests in one update open one
+    // window.
     cx.defer(move |cx| {
           let open = cx.try_global::<ActivityWindowHandle>()
                        .map(|handle| handle.0);
-          if let Some(window) = open
-             && window.update(cx, |_, window, _| window.activate_window())
-                      .is_ok()
-          {
-              return;
-          }
-          create_window(activity, cx);
+          focus_or_open(open, cx, move |cx| create_window(activity, cx));
       });
 }
 
