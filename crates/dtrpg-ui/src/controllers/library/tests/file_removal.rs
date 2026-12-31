@@ -5,10 +5,13 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+#[cfg(unix)]
 use dtrpg_core::data::collection::entry::CollectionEntry;
 use dtrpg_core::data::enums::ItemStatus;
+use dtrpg_core::data::storage::StorageConfig;
+#[cfg(unix)]
+use dtrpg_core::data::storage::collection_dir;
 use dtrpg_core::data::storage::roots::StorageRoot;
-use dtrpg_core::data::storage::{StorageConfig, collection_dir};
 use dtrpg_core::util::file_presence::resolved_file_path;
 use gpui::TestAppContext;
 
@@ -110,6 +113,7 @@ fn a_file_whose_name_changed_since_the_dialog_opened_is_left_alone(cx: &mut Test
     assert!(item(&case, cx).files[0].downloaded);
 }
 
+#[cfg(unix)]
 #[gpui::test]
 fn the_files_collection_link_goes_with_it(cx: &mut TestAppContext) {
     let case = case(cx, &["File 0.pdf", "File 1.pdf"]);
