@@ -84,7 +84,7 @@ impl FileTarget {
                          &self.file_id,
                          &self.file_name,
                          &StorageConfig::load())
-            .map(|(_, path, _)| path)
+            .map(|(_, path)| path)
     }
 
     /// Runs `action`; removal asks first.

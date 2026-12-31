@@ -1,5 +1,7 @@
 //! Download queue management and request entry points.
 
+use dtrpg_core::data::storage::sanitize_path_component;
+
 use super::super::collection_links::{link_into_collection, root_of, unlink_from_collection};
 use super::super::*;
 
@@ -28,51 +30,48 @@ impl LibraryController {
 
     /// Finds the file of entry `id` with `file_id` and `file_name`, both
     /// together so a catalog refresh cannot point a stale request at another
-    /// file. Returns its index, where the placement rules in `storage` put it
-    /// (under the name it was saved with) and the collections its entry is in.
+    /// file. Returns its index and where it is on disk: in the storage location
+    /// recorded when it was downloaded, under the name it was saved with, so a
+    /// later change to the placement rules or collections does not move it.
+    /// `None` when the file or its record is missing: nothing is guessed.
     pub fn locate_file(&self, id: &str, file_id: &str, file_name: &str, storage: &StorageConfig)
-                       -> Option<(usize, PathBuf, Vec<u64>)> {
+                       -> Option<(usize, PathBuf)> {
         let item = self.item_by_id(id)?;
         let ix = item.files
                      .iter()
                      .position(|f| f.id.as_ref() == file_id && f.name.as_ref() == file_name)?;
-        let collection_ids = collection_ids_for_item(&item, &self.library.collections());
-        let path =
-            resolved_file_path_in_collections(storage, &item, &item.files[ix], &collection_ids);
-        Some((ix, path, collection_ids))
+        let location = self.library.file_location(id, file_name)?;
+        let root = storage.roots()
+                          .into_iter()
+                          .find(|root| root.name == location)?;
+        let path = StorageConfig::path_for_publisher_in(&root, &item.publisher)
+            .join(sanitize_path_component(file_name));
+        Some((ix, path))
     }
 
     /// Deletes one downloaded file of entry `id` and marks it not downloaded,
-    /// leaving the entry's other files alone.
-    ///
-    /// The file is found by `file_id` and `file_name` together, so a catalog
-    /// refresh between the confirmation and this call cannot point it at
-    /// another file. It is deleted from where the placement rules in `storage`
-    /// put it, under the name it was saved with, and its collection links go
-    /// too. A file already gone from disk is still marked.
+    /// leaving the entry's other files and their records alone. Does nothing
+    /// if the file cannot be located (see [`Self::locate_file`]). A file
+    /// already gone from its recorded place is still marked. Its collection
+    /// links go once it is deleted.
     pub fn remove_file_download(&mut self, id: &str, file_id: &str, file_name: &str,
                                 storage: &StorageConfig, cx: &mut Context<Self>) {
-        let Some((file_ix, path, collection_ids)) =
-            self.locate_file(id, file_id, file_name, storage)
+        let Some((file_ix, path)) = self.locate_file(id, file_id, file_name, storage)
         else {
             return;
         };
-        let collections = self.library.collections();
-        let root = root_of(&path).unwrap_or_else(|| storage.root_path());
-        for collection in collections.iter()
-                                     .filter(|c| collection_ids.contains(&c.id))
-        {
-            unlink_from_collection(&path, &root, &collection.name);
-        }
         if let Err(error) = std::fs::remove_file(&path)
            && error.kind() != std::io::ErrorKind::NotFound
         {
             tracing::warn!(%error, "remove download: could not delete the file");
             return;
         }
+        let root = root_of(&path).unwrap_or_else(|| storage.root_path());
+        for collection in self.library.collections().iter() {
+            unlink_from_collection(&path, &root, &collection.name);
+        }
         if self.library.clear_file_download(id, file_ix) {
-            self.library.record_file_locations(storage, id);
-            self.count_pages(Some(Arc::from(id)), cx);
+            self.library.forget_file(id, file_name);
             self.refresh_root_title_counts();
             self.refresh_section_counts();
             self.invalidate_cache();

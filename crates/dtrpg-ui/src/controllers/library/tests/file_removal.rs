@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use dtrpg_core::data::collection::entry::CollectionEntry;
 use dtrpg_core::data::enums::ItemStatus;
+use dtrpg_core::data::storage::roots::StorageRoot;
 use dtrpg_core::data::storage::{StorageConfig, collection_dir};
 use dtrpg_core::util::file_presence::resolved_file_path;
 use gpui::TestAppContext;
@@ -46,6 +47,9 @@ fn case(cx: &mut TestAppContext, names: &[&str]) -> Case {
                                ScriptedLibrary::open(),
                                3,
                                vec![item]);
+    fixture.controller.update(cx, |ctrl, _| {
+                          ctrl.library.record_file_locations(&storage, "a");
+                      });
     Case { fixture,
            storage,
            paths,
@@ -143,4 +147,71 @@ fn removing_the_last_file_forgets_where_the_entry_was_kept(cx: &mut TestAppConte
                         .controller
                         .read_with(cx, |ctrl, _| ctrl.library.file_locations_by_item());
     assert!(locations.get("a").is_none_or(Vec::is_empty));
+}
+
+#[gpui::test]
+fn a_file_is_removed_from_where_it_was_put_after_the_rules_changed(cx: &mut TestAppContext) {
+    let case = case(cx, &["File 0.pdf", "File 1.pdf"]);
+    // The file was put in an "Archive" location, and a rule since moved
+    // placement back to the default one, which holds a file of the same name.
+    let archive = tempfile::tempdir().unwrap();
+    let storage = StorageConfig::for_test(case.storage.root_path()).with_create_collections(true)
+                                                                   .with_extra_roots(vec![
+        StorageRoot { id:   5,
+                      name: "Archive".to_string(),
+                      path: archive.path().to_path_buf(), },
+    ]);
+    let item = item(&case, cx);
+    let archived = StorageConfig::path_for_publisher_in(&storage.root(5).unwrap(),
+                                                        &item.publisher).join("File_0.pdf");
+    std::fs::create_dir_all(archived.parent().unwrap()).unwrap();
+    std::fs::write(&archived, b"x").unwrap();
+    case.fixture.controller.update(cx, |ctrl, _| {
+                               ctrl.library
+                                   .index
+                                   .lock()
+                                   .unwrap()
+                                   .set_file_locations("a",
+                                                       &[("File 0.pdf".into(), "Archive".into()),
+                                                         ("File 1.pdf".into(), "Default".into())])
+                                   .unwrap();
+                           });
+
+    case.fixture.controller.update(cx, |ctrl, cx| {
+                               ctrl.remove_file_download("a", "a-0", "File 0.pdf", &storage, cx)
+                           });
+
+    assert!(!archived.exists());
+    assert!(case.paths[0].exists(),
+            "the same-named file in the default location stays");
+    assert!(case.paths[1].exists());
+}
+
+#[gpui::test]
+fn a_file_with_no_recorded_location_is_not_deleted_or_marked(cx: &mut TestAppContext) {
+    let case = case(cx, &["File 0.pdf", "File 1.pdf"]);
+    case.fixture
+        .controller
+        .update(cx, |ctrl, _| ctrl.library.clear_file_locations("a"));
+
+    remove(&case, cx, 0, "File 0.pdf");
+
+    assert!(case.paths[0].exists());
+    assert!(item(&case, cx).files[0].downloaded);
+}
+
+#[gpui::test]
+fn removing_one_file_leaves_its_siblings_records(cx: &mut TestAppContext) {
+    let case = case(cx, &["File 0.pdf", "File 1.pdf"]);
+
+    remove(&case, cx, 0, "File 0.pdf");
+
+    let library = case.fixture
+                      .controller
+                      .read_with(cx, |ctrl, _| ctrl.library.file_location("a", "File 1.pdf"));
+    assert_eq!(library.as_deref(), Some("Default"));
+    let gone = case.fixture
+                   .controller
+                   .read_with(cx, |ctrl, _| ctrl.library.file_location("a", "File 0.pdf"));
+    assert_eq!(gone, None);
 }

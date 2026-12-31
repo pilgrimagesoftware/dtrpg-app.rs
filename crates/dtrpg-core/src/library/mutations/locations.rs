@@ -53,6 +53,31 @@ impl Library {
         }
     }
 
+    /// The name of the storage location `file_name` of `item_id` was put in,
+    /// as recorded when it was downloaded.
+    #[must_use]
+    pub fn file_location(&self, item_id: &str, file_name: &str) -> Option<String> {
+        self.index
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .file_location_of(item_id, file_name)
+            .map_err(|error| tracing::warn!(%error, "library index query failed"))
+            .ok()
+            .flatten()
+    }
+
+    /// Forgets the location and page count of one file, for when it is
+    /// removed.
+    pub fn forget_file(&self, item_id: &str, file_name: &str) {
+        let forgotten = self.index
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .forget_file(item_id, file_name);
+        if let Err(error) = forgotten {
+            tracing::error!(%error, "failed to forget a file in the library index");
+        }
+    }
+
     /// Records locations for downloaded items that have none, which are those
     /// downloaded before locations were recorded. Their location is taken from
     /// the placement rules in `storage`, the best that is known.
