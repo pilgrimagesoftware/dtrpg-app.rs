@@ -9,14 +9,40 @@ use crate::library::Library;
 use crate::util::file_presence::collection_ids_for_item;
 
 impl Library {
+    /// Records the storage location of file number `index` of `item_id`, as the
+    /// placement rules in `storage` choose it now.
+    ///
+    /// Called when that file's download finishes, so the record says where it
+    /// was put and stays true when the rules change afterwards. The entry's
+    /// other records are left as they are. A failure to write is logged, not
+    /// returned.
+    pub fn record_file_location(&self, storage: &StorageConfig, item_id: &str, index: u32) {
+        let Some(item) = self.item_by_id(item_id)
+        else {
+            return;
+        };
+        let Some(file) = item.files.get(index as usize)
+        else {
+            return;
+        };
+        let collection_ids = collection_ids_for_item(&item, &self.collections());
+        let root = storage.resolve_root_for(&item.publisher, &collection_ids, file.size_mb);
+        let written = self.index
+                          .lock()
+                          .unwrap_or_else(PoisonError::into_inner)
+                          .set_file_location(item_id, &file.name, &root.name);
+        if let Err(error) = written {
+            tracing::error!(%error, "failed to record a file location in the library index");
+        }
+    }
+
     /// Records the storage location of each downloaded file of `item_id`, as
     /// the placement rules in `storage` choose it now, replacing what was
     /// recorded.
     ///
-    /// Called when a download finishes, so the record says where the file was
-    /// put and stays true when the rules change afterwards. A failure to write
-    /// is logged, not returned: the record is rebuilt by
-    /// [`Self::record_missing_file_locations`] on a later run.
+    /// For entries with no record at all (see
+    /// [`Self::record_missing_file_locations`]). A failure to write is logged,
+    /// not returned: a later run tries again.
     pub fn record_file_locations(&self, storage: &StorageConfig, item_id: &str) {
         let Some(item) = self.item_by_id(item_id)
         else {

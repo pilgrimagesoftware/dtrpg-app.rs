@@ -2,7 +2,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::cell::RefCell;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 #[cfg(unix)]
@@ -16,6 +18,7 @@ use dtrpg_core::util::file_presence::resolved_file_path;
 use gpui::TestAppContext;
 
 use super::support::*;
+use crate::data::events::FileRemoveFailed;
 
 const ORDER_PRODUCT: u64 = 11;
 
@@ -218,4 +221,30 @@ fn removing_one_file_leaves_its_siblings_records(cx: &mut TestAppContext) {
                    .controller
                    .read_with(cx, |ctrl, _| ctrl.library.file_location("a", "File 0.pdf"));
     assert_eq!(gone, None);
+}
+
+#[gpui::test]
+fn a_missing_storage_root_keeps_the_record_and_says_so(cx: &mut TestAppContext) {
+    let case = case(cx, &["File 0.pdf"]);
+    let unmounted = StorageConfig::for_test(case.storage.root_path().join("unmounted"));
+    let messages = Rc::new(RefCell::new(Vec::new()));
+    let seen = Rc::clone(&messages);
+    cx.update(|cx| {
+          cx.subscribe(&case.fixture.controller,
+                       move |_, event: &FileRemoveFailed, _| {
+                           seen.borrow_mut().push(event.message.clone());
+                       })
+            .detach();
+      });
+
+    case.fixture.controller.update(cx, |ctrl, cx| {
+                               ctrl.remove_file_download("a", "a-0", "File 0.pdf", &unmounted, cx)
+                           });
+
+    assert!(item(&case, cx).files[0].downloaded);
+    let location = case.fixture
+                       .controller
+                       .read_with(cx, |ctrl, _| ctrl.library.file_location("a", "File 0.pdf"));
+    assert_eq!(location.as_deref(), Some("Default"));
+    assert_eq!(messages.borrow().len(), 1);
 }

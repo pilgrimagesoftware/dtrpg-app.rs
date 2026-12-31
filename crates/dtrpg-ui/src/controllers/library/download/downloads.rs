@@ -53,20 +53,30 @@ impl LibraryController {
     /// leaving the entry's other files and their records alone. Does nothing
     /// if the file cannot be located (see [`Self::locate_file`]). A file
     /// already gone from its recorded place is still marked. Its collection
-    /// links go once it is deleted.
+    /// links go once it is deleted. If the storage location itself is not
+    /// there, nothing changes and [`FileRemoveFailed`] is emitted.
     pub fn remove_file_download(&mut self, id: &str, file_id: &str, file_name: &str,
                                 storage: &StorageConfig, cx: &mut Context<Self>) {
         let Some((file_ix, path)) = self.locate_file(id, file_id, file_name, storage)
         else {
             return;
         };
+        let root = root_of(&path).unwrap_or_else(|| storage.root_path());
+        // An unmounted drive makes the file look already deleted.
+        // ponytail: misses a mount point left behind as an empty folder.
+        if !root.is_dir() {
+            let message = t!("detail.file_remove_root_unavailable",
+                             name = file_name,
+                             path = root.display().to_string()).to_string();
+            cx.emit(FileRemoveFailed { message });
+            return;
+        }
         if let Err(error) = std::fs::remove_file(&path)
            && error.kind() != std::io::ErrorKind::NotFound
         {
             tracing::warn!(%error, "remove download: could not delete the file");
             return;
         }
-        let root = root_of(&path).unwrap_or_else(|| storage.root_path());
         for collection in self.library.collections().iter() {
             unlink_from_collection(&path, &root, &collection.name);
         }

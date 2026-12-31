@@ -121,3 +121,21 @@ fn clearing_forgets_the_item() {
 
     assert!(library.file_locations_by_item().is_empty());
 }
+
+#[test]
+fn a_finished_download_leaves_its_siblings_records_after_the_rules_change() {
+    let mut item = downloaded_item("a", "Paizo");
+    let library = open_library(std::slice::from_ref(&item));
+    library.record_file_location(&storage(), "a", 0);
+    item.files[1].downloaded = true;
+    library.index.lock().unwrap().replace_item(&item).unwrap();
+    let mut changed = storage();
+    changed.rules.clear();
+
+    library.record_file_location(&changed, "a", 1);
+
+    assert_eq!(library.file_location("a", "have.pdf").as_deref(),
+               Some("Vault"));
+    assert_eq!(library.file_location("a", "not-yet.pdf"),
+               Some(changed.default_root().name));
+}

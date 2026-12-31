@@ -143,7 +143,7 @@ impl LibraryController {
             self.file_info_cache
                 .remove(&(Arc::clone(&item_id), index as usize));
             self.library
-                .record_file_locations(&StorageConfig::load(), &item_id);
+                .record_file_location(&StorageConfig::load(), &item_id, index);
             self.refresh_root_title_counts();
             self.count_pages(Some(Arc::clone(&item_id)), cx);
             if let Some(dest) = &dest {

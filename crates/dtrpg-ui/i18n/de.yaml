@@ -277,6 +277,7 @@ detail:
   item_download_button: "Download this item"
   file_remove_confirm_title: "„%{name}“ von der Festplatte löschen?"
   file_remove_confirm_description: "Die Datei wird von der Festplatte gelöscht, nicht nur als entfernt markiert. Sie können sie später erneut herunterladen."
+  file_remove_root_unavailable: "„%{name}“ konnte nicht entfernt werden: Der Speicherort %{path} ist nicht verfügbar. Schließen Sie das Laufwerk an und versuchen Sie es erneut."
   item_prompt_select: "Wählen Sie einen Titel aus der Liste, um Details anzuzeigen"
   item_count_badge_tooltip: "%{count} Titel in diesem Eintrag"
   other_details_heading: "Weitere Details"
