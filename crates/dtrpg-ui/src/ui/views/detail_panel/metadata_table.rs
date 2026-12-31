@@ -29,11 +29,13 @@ pub(super) fn copyable_value(field_id: SharedString, value: impl Into<SharedStri
         .items_center()
         .gap(px(6.0))
         .child(
-            selectable_text(
-                SharedString::from(format!("{field_id}-text")),
-                value.clone(),
-            )
-            .font_family(value_font_family.to_string()),
+            div().min_w_0().child(
+                selectable_text(
+                    SharedString::from(format!("{field_id}-text")),
+                    value.clone(),
+                )
+                .font_family(value_font_family.to_string()),
+            ),
         )
         .child(
             div()
@@ -152,7 +154,7 @@ pub(super) fn render_metadata_table(item: &LibraryItem, location: Option<String>
              (t!("detail.field_category").to_string(),
               text_value("detail-field-kind", item.kind.to_string())),
              (t!("detail.field_format").to_string(),
-              text_value("detail-field-format", item.format.to_string()))];
+              text_value("detail-field-format", item.format.to_string())),];
 
     // The DriveThruRPG order-product API does not always report a page count;
     // omit the row entirely rather than showing a misleading "0".

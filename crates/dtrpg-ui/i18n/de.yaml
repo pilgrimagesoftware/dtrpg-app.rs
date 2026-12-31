@@ -275,6 +275,8 @@ detail:
   item_status_offloaded: "Heruntergeladen, aber in iCloud gespeichert"
   item_status_downloading: "Downloading…"
   item_download_button: "Download this item"
+  file_remove_confirm_title: "„%{name}“ von der Festplatte löschen?"
+  file_remove_confirm_description: "Die Datei wird von der Festplatte gelöscht, nicht nur als entfernt markiert. Sie können sie später erneut herunterladen."
   item_prompt_select: "Wählen Sie einen Titel aus der Liste, um Details anzuzeigen"
   item_count_badge_tooltip: "%{count} Titel in diesem Eintrag"
   other_details_heading: "Weitere Details"

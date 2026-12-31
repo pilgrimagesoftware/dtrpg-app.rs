@@ -9,6 +9,8 @@ mod collection_links;
 #[cfg(test)]
 mod downloads;
 #[cfg(test)]
+mod file_removal;
+#[cfg(test)]
 mod file_tags;
 #[cfg(test)]
 mod filter_values;

@@ -101,6 +101,37 @@ impl LibraryIndex {
         Ok(clear(&self.conn, item_id)?)
     }
 
+    /// The name of the storage location `file_name` of `item_id` was put in,
+    /// if it is recorded.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IndexError::Sqlite`] if the query fails.
+    pub fn file_location_of(&self, item_id: &str, file_name: &str)
+                            -> Result<Option<String>, IndexError> {
+        use rusqlite::OptionalExtension;
+        Ok(self.conn
+               .query_row("SELECT location FROM file_locations
+                           WHERE item_id = ?1 AND file_name = ?2",
+                          params![item_id, file_name],
+                          |row| row.get(0))
+               .optional()?)
+    }
+
+    /// Forgets the location and page count of one file of `item_id`, leaving
+    /// the rest of the entry's records as they are.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IndexError::Sqlite`] if the write fails.
+    pub fn forget_file(&self, item_id: &str, file_name: &str) -> Result<(), IndexError> {
+        super::pages::clear_file(&self.conn, item_id, file_name)?;
+        self.conn
+            .execute("DELETE FROM file_locations WHERE item_id = ?1 AND file_name = ?2",
+                     params![item_id, file_name])?;
+        Ok(())
+    }
+
     /// The names of the storage locations each item has files in, by item id.
     ///
     /// # Errors
