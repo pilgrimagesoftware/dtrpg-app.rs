@@ -8,7 +8,7 @@ use super::*;
 
 /// Never invoked by the tests below — `request_email_focus_on_account_tab`
 /// and `take_focus_email_pending` don't touch the login flow.
-pub(super) struct UnusedLoginService;
+pub(crate) struct UnusedLoginService;
 
 impl LoginService for UnusedLoginService {
     fn login_with_credentials(&self, _email: &str, _password: &str) -> Result<String, LoginError> {

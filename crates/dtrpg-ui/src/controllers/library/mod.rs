@@ -67,7 +67,7 @@ mod smart;
 mod storage_usage;
 mod sync;
 mod tags;
-mod tests;
+pub(crate) mod tests;
 mod theme_files;
 mod thumbnails;
 

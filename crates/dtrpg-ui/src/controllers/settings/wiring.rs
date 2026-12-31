@@ -14,6 +14,19 @@ impl SettingsController {
         self.password_input = Some(input);
     }
 
+    /// Attaches the input of the "add file opener" row, created by the root
+    /// view.
+    pub fn set_file_opener_input(&mut self, input: Entity<InputState>) {
+        self.file_opener_input = Some(input);
+    }
+
+    /// The input of the "add file opener" row, once the root view has
+    /// attached it.
+    #[must_use]
+    pub fn file_opener_input(&self) -> Option<Entity<InputState>> {
+        self.file_opener_input.clone()
+    }
+
     /// Attaches the storage path input state entity created by the root view.
     pub fn set_storage_path_input(&mut self, input: Entity<InputState>) {
         self.storage_path_input = Some(input);

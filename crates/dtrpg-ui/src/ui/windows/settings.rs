@@ -6,7 +6,6 @@ use gpui::{
     Context, Entity, FocusHandle, Focusable, IntoElement, ParentElement, Render, Styled, Window,
     div,
 };
-use gpui_kit::component::input::InputState;
 
 use crate::controllers::library::LibraryController;
 use crate::controllers::settings::{ADVANCED_PAGE_IX, STORAGE_PAGE_IX, SettingsController};
@@ -28,23 +27,18 @@ use crate::view_models::storage_display::StorageDisplay;
 /// [`LibraryController`] entity so the Appearance page's font/theme setters
 /// mutate the same controller the main window reads from.
 pub struct SettingsWindowView {
-    settings:                    Entity<SettingsController>,
-    library:                     Entity<LibraryController>,
-    /// Draft input for the in-progress "add file opener" row. Owned by the
-    /// main window's `LibraryRootView` (not the settings controller, unlike
-    /// the email/password/storage-path inputs), so it's passed in explicitly.
-    file_opener_extension_input: Entity<InputState>,
-    focus_handle:                FocusHandle,
+    settings:        Entity<SettingsController>,
+    library:         Entity<LibraryController>,
+    focus_handle:    FocusHandle,
     /// Waits for a move or resize to stop before saving the bounds.
-    bounds_debounce:             Debounce,
+    bounds_debounce: Debounce,
 }
 
 impl SettingsWindowView {
     /// Constructs the settings window's root view and focuses it immediately
     /// so Escape closes the window without an extra click first.
     pub fn new(window: &mut Window, cx: &mut Context<Self>,
-               settings: Entity<SettingsController>, library: Entity<LibraryController>,
-               file_opener_extension_input: Entity<InputState>)
+               settings: Entity<SettingsController>, library: Entity<LibraryController>)
                -> Self {
         let focus_handle = cx.focus_handle();
         focus_handle.focus(window, cx);
@@ -66,7 +60,6 @@ impl SettingsWindowView {
           .detach();
         let view = Self { settings,
                           library,
-                          file_opener_extension_input,
                           focus_handle,
                           bounds_debounce: Debounce::new() };
         view.load_theme_editor(window, cx);
@@ -99,6 +92,11 @@ impl Render for SettingsWindowView {
         // zooming a page — see `LibraryController::set_ui_text_size`.
         window.set_rem_size(theme.fonts.ui_text_size);
         let snap = self.settings.read(cx).snapshot();
+        // Attached by the library view before it can open this window.
+        let Some(file_opener_input) = self.settings.read(cx).file_opener_input()
+        else {
+            return div();
+        };
 
         // One-shot focus request from the "Login to DriveThruRPG" banner
         // action (`LibraryRootView::show_settings_focused_on_email`) — must
@@ -179,7 +177,7 @@ impl Render for SettingsWindowView {
                                   snap.sign_in_in_progress,
                                   sign_in_enabled,
                                   snap.sign_in_error,
-                                  self.file_opener_extension_input.clone(),
+                                  file_opener_input,
                                   snap.pending_file_opener,
                                   snap.active_page_ix,
                                   snap.recently_updated_window_days,

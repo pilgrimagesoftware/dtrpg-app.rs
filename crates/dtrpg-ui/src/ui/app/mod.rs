@@ -7,7 +7,6 @@ use dtrpg_core::services::{
 use dtrpg_core::util::sort::{SortDirection, SortMethod};
 use gpui::*;
 use gpui_kit::component::init;
-use gpui_kit::component::input::InputState;
 use rust_i18n::t;
 use tracing::warn;
 
@@ -88,8 +87,7 @@ const SETTINGS_DEFAULT_SIZE: (Pixels, Pixels) = (px(900.), px(680.));
 /// so the panel-visibility state stays in sync even when the user closes the
 /// window via its native close control rather than Escape.
 pub fn open_settings_window(settings: Entity<SettingsController>,
-                            library: Entity<LibraryController>,
-                            file_opener_extension_input: Entity<InputState>, cx: &mut App)
+                            library: Entity<LibraryController>, cx: &mut App)
                             -> Opened {
     let settings_for_close = settings.clone();
     let window_size = Size { width:  SETTINGS_DEFAULT_SIZE.0,
@@ -135,9 +133,7 @@ pub fn open_settings_window(settings: Entity<SettingsController>,
                 settings_for_close.update(cx, |ctrl, cx| ctrl.close(cx));
                 true
             });
-            cx.new(|cx| {
-                SettingsWindowView::new(window, cx, settings, library, file_opener_extension_input)
-            })
+            cx.new(|cx| SettingsWindowView::new(window, cx, settings, library))
         },
     );
     rooted(opened, cx, |_, _, _| {})
