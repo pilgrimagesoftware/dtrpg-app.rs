@@ -49,6 +49,10 @@ pub const SMART_PREVIEW_TITLE_LIMIT: usize = 50;
 
 /// Repository bug and feature reports are filed against, as `owner/name`.
 pub const REPORT_REPO: &str = "pilgrimagesoftware/dtrpg-app.rs";
+/// What a report's title starts with, by kind. English: whoever triages reads
+/// them, and reporters may not be allowed to set labels.
+pub const REPORT_BUG_PREFIX: &str = "[Bug]";
+pub const REPORT_FEATURE_PREFIX: &str = "[Feature Request]";
 /// File name prefix of the rolling application log, and the name of the copy a
 /// report attaches.
 pub const REPORT_LOG_NAME: &str = "libri.log";

@@ -98,14 +98,18 @@ fn every_window_string_resolves() {
 }
 
 #[test]
-fn the_browser_link_asks_for_no_label() {
-    let url = context().map(|context| {
-                           let report = context.report("s".to_owned(), "d".to_owned(), 0);
-                           compose_url(REPORT_REPO, &report)
-                       })
-                       .unwrap_or_default();
-    assert!(url.contains("title=s"), "{url}");
-    assert!(!url.contains("labels="), "{url}");
+fn the_chooser_offers_bug_and_feature_and_neither_asks_for_a_label() {
+    let Ok(context) = context()
+    else {
+        unreachable!("the constants build a context");
+    };
+    assert_eq!(context.kinds.len(), 2);
+    for (index, title) in ["[Bug] s", "[Feature Request] s"].into_iter().enumerate() {
+        let report = context.report("s".to_owned(), "d".to_owned(), index);
+        let url = compose_url(REPORT_REPO, &report);
+        assert_eq!(report.title, title);
+        assert!(!url.contains("labels="), "{url}");
+    }
 }
 
 #[test]

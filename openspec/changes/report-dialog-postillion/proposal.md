@@ -9,7 +9,7 @@ Libri keeps its own copy of the report dialog that Postillion now provides (#577
 - Help's report entry opens `postillion::ui`; submission goes through `postillion::submit`.
 - Delete the local dialog and report model.
 - Keep current behavior: `gh` filing with browser fallback, diagnostics, optional log, screenshots.
-- No labels: a `labels=` compose URL is a 404 for people without label permission. The bug/feature chooser returns when Postillion can prefix titles by kind.
+- No labels: a `labels=` compose URL is a 404 for people without label permission. The bug/feature chooser prefixes the title instead.
 
 ## Capabilities
 

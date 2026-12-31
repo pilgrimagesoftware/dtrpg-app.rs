@@ -613,6 +613,8 @@ title_bar:
 
 report:
   log_name: "Anwendungsprotokoll"
+  kind_bug: "Fehler"
+  kind_feature: "Feature-Wunsch"
 
 report_issue:
   title: "Funktionswunsch oder Fehler melden"

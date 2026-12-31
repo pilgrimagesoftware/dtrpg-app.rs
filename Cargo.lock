@@ -6117,9 +6117,9 @@ dependencies = [
 
 [[package]]
 name = "postillion"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "10f54fb8ab4995142899a333eba81aaac3072e5458c1f4f6d8dce18be0eed09c"
+checksum = "7c7abf915b7dcdcde1ab424464d3a33ae1378d1b74a0e4822703a49229a88afe"
 dependencies = [
  "gpui-kit",
  "libc",

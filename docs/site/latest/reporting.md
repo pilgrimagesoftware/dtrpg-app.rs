@@ -7,7 +7,8 @@ slug: reporting
 # Reporting a problem
 
 Choose **Help > Report a Feature/Bug…** and fill in the subject and description.
-Say whether it is a bug or a feature request. Reports are public GitHub issues.
+Choose **Bug** or **Feature Request**; the issue title starts with `[Bug]` or
+`[Feature Request]`. Reports are public GitHub issues.
 
 If the [GitHub CLI](https://cli.github.com) (`gh`) is installed and signed in,
 **Report** files the issue for you. Otherwise, or if `gh` fails, it opens a

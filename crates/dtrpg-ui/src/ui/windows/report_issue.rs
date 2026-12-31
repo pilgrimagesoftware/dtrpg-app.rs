@@ -5,11 +5,13 @@
 
 use std::path::{Path, PathBuf};
 
-use dtrpg_core::constants::{GH_FALLBACK_DIRS, REPORT_LOG_NAME, REPORT_REPO};
+use dtrpg_core::constants::{
+    GH_FALLBACK_DIRS, REPORT_BUG_PREFIX, REPORT_FEATURE_PREFIX, REPORT_LOG_NAME, REPORT_REPO,
+};
 use dtrpg_core::logging::platform_log_dir;
 use dtrpg_core::platform::{Platform, PlatformIntegration as _};
 use gpui::App;
-use postillion::ui::{Diagnostic, ReportContext};
+use postillion::ui::{Diagnostic, Kind, ReportContext};
 use postillion::{Config, LogSource, ScrubRule};
 use rust_i18n::t;
 
@@ -44,13 +46,15 @@ fn config() -> Result<Config, String> {
     Ok(config)
 }
 
-/// No labels and no kind chooser: a `labels=` compose URL is a 404 for people
-/// who may not label, and Postillion can't yet prefix a title by kind.
+/// No labels: a `labels=` compose URL is a 404 for people who may not label.
+/// The kinds tell reports apart by title instead.
 fn context() -> Result<ReportContext, String> {
     Ok(ReportContext { config: config()?,
                        diagnostics: diagnostics(),
                        label: None,
-                       kinds: Vec::new(),
+                       kinds: vec![kind(t!("report.kind_bug").into_owned(), REPORT_BUG_PREFIX),
+                                   kind(t!("report.kind_feature").into_owned(),
+                                        REPORT_FEATURE_PREFIX),],
                        logs: vec![LogSource { name:      t!("report.log_name").into_owned(),
                                               copy_name: REPORT_LOG_NAME.to_owned(),
                                               path:      newest_log(&platform_log_dir()), }],
@@ -58,6 +62,12 @@ fn context() -> Result<ReportContext, String> {
                        lookup: Some(lookup),
                        reveal: Some(|path| Platform.reveal(path).is_ok()),
                        open_url: Some(|url| open::that(url).is_ok()) })
+}
+
+fn kind(name: String, title_prefix: &str) -> Kind {
+    Kind { name,
+           title_prefix: Some(title_prefix.to_owned()),
+           ..Kind::default() }
 }
 
 /// The names stay English: they head lines in the issue body, which whoever
