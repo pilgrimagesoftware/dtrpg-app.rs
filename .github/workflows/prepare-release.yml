@@ -9,7 +9,7 @@ on:
 
 jobs:
   prepare:
-    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-prepare-release.yaml@master
+    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-prepare-release.yaml@81ec97e9cfea91553587c0fe3839d11b0e00050c # master
     with:
       project-number: 8
       base-branch: master
@@ -19,6 +19,7 @@ jobs:
       # follows; the default (Cargo.toml CHANGELOG.md) would leave those out
       # of the release commit.
       commit-files: "Cargo.toml Cargo.lock crates/*/Cargo.toml CHANGELOG.md"
-    secrets:
-      PSW_CI_APP_ID: ${{ secrets.PSW_CI_APP_ID }}
-      PSW_CI_PRIVATE_KEY: ${{ secrets.PSW_CI_PRIVATE_KEY }}
+      environment: release
+      app-id-secret-name: LIBRI_CI_APP_ID
+      private-key-secret-name: LIBRI_CI_PRIVATE_KEY
+    secrets: inherit
