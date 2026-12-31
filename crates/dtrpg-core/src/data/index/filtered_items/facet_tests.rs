@@ -70,7 +70,7 @@ fn availability_counts_each_download_state() {
     let index = seeded();
 
     assert_eq!(counts(&index, &ItemFilter::default(), Field::Availability),
-               [("cloud".to_owned(), 3), ("downloaded".to_owned(), 1)]);
+               [("downloaded".to_owned(), 1), ("cloud".to_owned(), 3)]);
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn tags_count_each_item_once_per_tag_whatever_the_case() {
     let index = seeded();
 
     assert_eq!(counts(&index, &ItemFilter::default(), Field::Tag),
-               [("solo".to_owned(), 2), ("horror".to_owned(), 1)]);
+               [("horror".to_owned(), 1), ("solo".to_owned(), 2)]);
 }
 
 #[test]
@@ -101,7 +101,7 @@ fn counts_follow_the_filter() {
     assert_eq!(counts(&index, &filter, Field::System),
                [("d&d 5e".to_owned(), 1), ("pathfinder".to_owned(), 1)]);
     assert_eq!(counts(&index, &filter, Field::Availability),
-               [("cloud".to_owned(), 1), ("downloaded".to_owned(), 1)]);
+               [("downloaded".to_owned(), 1), ("cloud".to_owned(), 1)]);
 }
 
 #[test]
@@ -269,4 +269,48 @@ fn a_collection_term_keeps_the_members_of_that_collection_and_a_negated_one_the_
     assert!(ids("collection:empty").is_empty());
     assert!(ids("collection:nothing").is_empty());
     assert_eq!(ids("-collection:empty"), ["a", "b", "c"]);
+}
+
+#[test]
+fn values_are_ordered_by_name_ignoring_case_whatever_their_counts() {
+    let mut index = LibraryIndex::open_in_memory().unwrap();
+    let genre = |id: &str, names: &[&str]| {
+        names.iter()
+             .fold(item(id, "", "", ItemStatus::Cloud), |item, name| {
+                 item.with_filter("Genre", name)
+             })
+    };
+    let items = [genre("a", &["pulp", "Zombies", "\u{c9}pouvante"]),
+                 genre("b", &["pulp", "Alien", "dungeon"])];
+    index.replace_all_items(&items).unwrap();
+
+    let names: Vec<String> = index.facet_counts(&ItemFilter::default(), Field::Genre)
+                                  .unwrap()
+                                  .into_iter()
+                                  .map(|count| count.value)
+                                  .collect();
+
+    // No accent folding: an accented first letter sorts after "z".
+    assert_eq!(names,
+               ["Alien", "dungeon", "pulp", "Zombies", "\u{c9}pouvante"]);
+}
+
+#[test]
+fn checking_a_value_leaves_the_others_in_the_same_order() {
+    let index = seeded();
+    let query = SearchQuery::parse("availability:cloud");
+    let filter = ItemFilter { search: Some(&query),
+                              ..ItemFilter::default() };
+
+    for field in [Field::System, Field::Type, Field::Tag] {
+        let names = |filter: &ItemFilter<'_>| -> Vec<String> {
+            counts(&index, filter, field).into_iter()
+                                         .map(|(name, _)| name)
+                                         .collect()
+        };
+        let after = names(&filter);
+        let mut before = names(&ItemFilter::default());
+        before.retain(|name| after.contains(name));
+        assert_eq!(after, before, "{field:?}");
+    }
 }
