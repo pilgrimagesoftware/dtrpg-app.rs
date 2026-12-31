@@ -9,6 +9,7 @@ use gpui_kit::component::Size;
 use gpui_kit::component::table::DataTable;
 use rust_i18n::t;
 
+use super::file_actions::FileTarget;
 use super::metadata_table::*;
 use super::sections::*;
 use crate::controllers::inspector::{InspectorController, item_list_table};
@@ -62,7 +63,10 @@ pub(super) fn render_item_tier(item: &LibraryItem, storage_root_path: &Path,
                                    });
              });
 
-    let selected_file = selected_ix.and_then(|ix| item.files.get(ix).map(|file| (ix, file)));
+    let selected_file = selected_ix.and_then(|ix| {
+                                       let file = item.files.get(ix)?;
+                                       Some((FileTarget::new(&entity, item, ix, file), file))
+                                   });
 
     div().flex()
          .flex_col()
@@ -77,12 +81,12 @@ pub(super) fn render_item_tier(item: &LibraryItem, storage_root_path: &Path,
                      .into_any_element())
          .child(item_list)
          .child(match selected_file {
-                    Some((ix, file)) => render_item_metadata(item,
-                                                             file,
-                                                             ix,
-                                                             storage_root_path,
-                                                             colors,
-                                                             cx).into_any_element(),
+                    Some((target, file)) => render_item_metadata(item,
+                                                                 file,
+                                                                 &target,
+                                                                 storage_root_path,
+                                                                 colors,
+                                                                 cx).into_any_element(),
                     None => div().into_any_element(),
                 })
 }
@@ -99,9 +103,11 @@ pub(super) fn render_item_tier(item: &LibraryItem, storage_root_path: &Path,
 /// key element ids, since the API has been observed to
 /// reuse the same download id across genuinely distinct files within a
 /// bundle (see `LibraryItem::dedupe_files`).
-pub(super) fn render_item_metadata(item: &LibraryItem, file: &LibraryItemFile, row_ix: usize,
-                                   storage_root_path: &Path, colors: &ColorTokens, cx: &App)
+pub(super) fn render_item_metadata(item: &LibraryItem, file: &LibraryItemFile,
+                                   target: &FileTarget, storage_root_path: &Path,
+                                   colors: &ColorTokens, cx: &App)
                                    -> impl IntoElement + 'static {
+    let row_ix = target.file_ix;
     let label_font_family = cx.global::<LibriTheme>().fonts.label_font.clone();
     let value_font_family = cx.global::<LibriTheme>().fonts.value_font.clone();
     let name_value = copyable_value(SharedString::from(format!("file-name-{row_ix}")),
@@ -137,9 +143,14 @@ pub(super) fn render_item_metadata(item: &LibraryItem, file: &LibraryItemFile, r
                     (t!("detail.field_download_location").to_string(),
                      copyable_value(SharedString::from(format!("file-path-{row_ix}")),
                                     path_value,
-                                    &value_font_family))];
+                                    &value_font_family)),];
+    let details = div().flex()
+                       .flex_col()
+                       .gap(px(12.0))
+                       .child(render_detail_rows(rows, colors, &label_font_family))
+                       .child(target.buttons(file.downloaded));
     render_section(t!("detail.file_details_heading").to_string(),
-                   render_detail_rows(rows, colors, &label_font_family),
+                   details,
                    colors,
                    &label_font_family)
 }

@@ -1,6 +1,7 @@
 pub mod actions;
 pub mod contents_tab;
 pub mod cover;
+pub mod file_actions;
 pub mod header;
 pub mod info_tab;
 pub mod inspector;

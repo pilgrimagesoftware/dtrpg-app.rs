@@ -26,6 +26,32 @@ impl LibraryController {
         }
     }
 
+    /// Deletes file `file_index` of entry `id` from `entry_dir` and marks it
+    /// not downloaded, leaving the entry's other files alone. A file already
+    /// gone from disk is still marked, so the index matches what is there.
+    pub fn remove_file_download(&mut self, id: &str, file_index: usize, entry_dir: &Path,
+                                cx: &mut Context<Self>) {
+        let Some(name) = self.item_by_id(id)
+                             .and_then(|item| item.files.get(file_index).map(|f| f.name.clone()))
+        else {
+            return;
+        };
+        if let Err(error) = std::fs::remove_file(entry_dir.join(name.as_ref()))
+           && error.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!(%error, "remove download: could not delete the file");
+            return;
+        }
+        if self.library.clear_file_download(id, file_index) {
+            self.refresh_root_title_counts();
+            self.refresh_section_counts();
+            self.invalidate_cache();
+            self.file_info_cache
+                .retain(|(entry_id, row), _| entry_id.as_ref() != id || *row != file_index);
+            cx.emit(LibraryChanged);
+        }
+    }
+
     /// Queues a download for every not-yet-downloaded file in the entry with
     /// the given id, dispatching as many as there are free concurrency
     /// slots. For a single-item entry this enqueues its one file, matching
