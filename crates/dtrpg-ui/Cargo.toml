@@ -13,6 +13,7 @@ dtrpg-core.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 gpui-kit = { workspace = true }
+postillion = { workspace = true }
 schemars = { workspace = true }
 serde_json.workspace = true
 serde = { workspace = true }

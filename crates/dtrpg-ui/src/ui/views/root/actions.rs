@@ -46,13 +46,6 @@ impl LibraryRootView {
                             });
     }
 
-    /// Opens the "Report a Feature/Bug" window, or brings an already-open
-    /// one to front.
-    pub(crate) fn show_report_feature_bug(&mut self, cx: &mut Context<Self>) {
-        self.report_feature_bug_window
-            .show(cx, open_report_feature_bug_window);
-    }
-
     /// Opens the About window, or brings an already-open one to front.
     pub(crate) fn show_about(&mut self, cx: &mut Context<Self>) {
         self.about_window.show(cx, open_about_window);

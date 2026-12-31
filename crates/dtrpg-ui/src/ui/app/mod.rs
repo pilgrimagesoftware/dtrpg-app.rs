@@ -14,6 +14,7 @@ use crate::controllers::library::LibraryController;
 use crate::controllers::settings::SettingsController;
 use crate::ui::actions::*;
 use crate::ui::windows::about::AboutWindowView;
+use crate::ui::windows::report_issue::open_report_issue;
 use crate::ui::windows::settings::SettingsWindowView;
 use crate::util::init::init_globals;
 
@@ -201,10 +202,9 @@ pub fn setup(cx: &mut App) {
     cx.on_action::<ShowLibrary>(|_, cx| show_library_window(cx));
     cx.on_action::<HideApplication>(|_, cx| cx.hide());
     cx.on_action::<HideOthers>(|_, cx| cx.hide_other_apps());
-    // About and "Report a Feature/Bug" open from the library view. Their
-    // element-level handlers sit on its root, so they only run while the
-    // library window has focus; these reach the same view from the Settings
-    // and other windows.
+    // About opens from the library view. Its element-level handler sits on that
+    // view's root, so it only runs while the library window has focus; this one
+    // reaches the same view from the Settings and other windows.
     cx.on_action::<About>(|_, cx| {
           let Some(view) = cx.try_global::<LibraryWindowHandle>()
                              .map(|h| h.view.clone())
@@ -213,14 +213,7 @@ pub fn setup(cx: &mut App) {
           };
           view.update(cx, |view, cx| view.show_about(cx));
       });
-    cx.on_action::<ReportFeatureBug>(|_, cx| {
-          let Some(view) = cx.try_global::<LibraryWindowHandle>()
-                             .map(|h| h.view.clone())
-          else {
-              return;
-          };
-          view.update(cx, |view, cx| view.show_report_feature_bug(cx));
-      });
+    cx.on_action::<ReportFeatureBug>(|_, cx| open_report_issue(cx));
     cx.on_action::<Minimize>(|_, cx| {
           if let Some(win) = cx.active_window() {
               win.update(cx, |_, window, _| window.minimize_window()).ok();
