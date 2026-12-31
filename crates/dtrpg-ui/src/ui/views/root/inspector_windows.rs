@@ -68,26 +68,19 @@ impl LibraryRootView {
     /// window to front.
     fn show_inspector_window(&mut self, item_id: &Arc<str>,
                              saved_bounds: Option<WindowBoundsPref>, cx: &mut Context<Self>) {
-        let already_open = self.inspector_windows
-                               .get(item_id)
-                               .map(|handle| {
-                                   handle.update(cx, |_, window, _| window.activate_window())
-                                         .is_ok()
-                               })
-                               .unwrap_or(false);
-        if already_open {
-            return;
-        }
         let Some(item) = self.controller.read(cx).item_by_id(item_id)
         else {
             return;
         };
-        let handle = open_inspector_window(Arc::clone(item_id),
-                                           &item.title,
-                                           saved_bounds,
-                                           self.controller.clone(),
-                                           self.settings.clone(),
-                                           cx);
-        self.inspector_windows.insert(Arc::clone(item_id), handle);
+        let title = item.title.clone();
+        let item_id = Arc::clone(item_id);
+        let controller = self.controller.clone();
+        let settings = self.settings.clone();
+        self.inspector_windows
+            .entry(Arc::clone(&item_id))
+            .or_default()
+            .show(cx, move |cx| {
+                open_inspector_window(item_id, &title, saved_bounds, controller, settings, cx)
+            });
     }
 }

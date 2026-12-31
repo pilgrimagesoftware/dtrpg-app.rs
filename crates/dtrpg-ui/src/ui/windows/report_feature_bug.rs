@@ -18,10 +18,9 @@ use dtrpg_core::report::{self, Outcome, Report, SystemGh};
 use gpui::prelude::*;
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, MouseButton, Render, Size, TitlebarOptions,
-    Window, WindowBounds, WindowHandle, WindowOptions, div, point, px,
+    Window, WindowBounds, WindowOptions, div, point, px,
 };
 use gpui_kit::component::Disableable as _;
-use gpui_kit::component::Root;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
@@ -31,6 +30,7 @@ use rust_i18n::t;
 
 use crate::build_info;
 use crate::data::theme::LibriTheme;
+use crate::ui::app::{Opened, rooted};
 use crate::ui::widgets::{selectable_text, suppress_selection_outside_text};
 
 const WINDOW_WIDTH: f32 = 440.0;
@@ -108,11 +108,10 @@ impl Focusable for ReportFeatureBugWindowView {
 /// tracking the returned handle and bringing an already-open window forward
 /// instead of calling this again — see
 /// `LibraryRootView::show_report_feature_bug`.
-#[allow(clippy::expect_used)]
-pub fn open_report_feature_bug_window(cx: &mut App) -> WindowHandle<Root> {
+pub fn open_report_feature_bug_window(cx: &mut App) -> Opened {
     let window_size = Size { width:  px(WINDOW_WIDTH),
                              height: px(WINDOW_HEIGHT), };
-    let (window, _view) = gpui_kit::open_window(
+    let opened = gpui_kit::open_window(
         WindowOptions {
             // Same chrome pattern as `open_settings_window`: hide the
             // native title text but keep the macOS traffic lights, and
@@ -130,13 +129,8 @@ pub fn open_report_feature_bug_window(cx: &mut App) -> WindowHandle<Root> {
         },
         cx,
         move |window, cx| cx.new(|cx| ReportFeatureBugWindowView::new(window, cx)),
-    )
-    .expect("failed to open report feature/bug window");
-    // `gpui_kit::open_window` wraps the view in a `Root`, so the window's
-    // root entity type is always `Root` — see `open_settings_window`'s
-    // matching comment.
-    window.downcast::<Root>()
-          .expect("open_window's root entity is always Root")
+    );
+    rooted(opened, cx, |_, _, _| {})
 }
 
 /// `shared-report-feature-bug`'s submission-validation rule: Report is

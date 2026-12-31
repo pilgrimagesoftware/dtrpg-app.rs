@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use dtrpg_core::data::ui_state::{UiState, WindowBoundsPref};
 use gpui::{App, AppContext as _, Entity, Global, TitlebarOptions, WindowBounds, WindowOptions};
-use gpui_kit::component::Root;
 
 use super::window_bounds::{current_window_bounds, visible_window_bounds};
+use super::window_slot::{Opened, rooted};
 use crate::controllers::library::LibraryController;
 use crate::controllers::settings::SettingsController;
 use crate::ui::windows::inspector::InspectorWindowView;
@@ -25,18 +25,13 @@ impl Global for ShuttingDown {}
 ///
 /// The window is remembered until the user closes it, so it comes back at the
 /// next launch.
-///
-/// # Panics
-///
-/// Panics if the window cannot be opened.
-#[allow(clippy::expect_used)]
 pub fn open_inspector_window(item_id: Arc<str>, title: &str,
                              saved_bounds: Option<WindowBoundsPref>,
                              controller: Entity<LibraryController>,
                              settings: Entity<SettingsController>, cx: &mut App)
-                             -> gpui::WindowHandle<Root> {
+                             -> Opened {
     let window_bounds = saved_bounds.and_then(|saved| visible_window_bounds(saved, cx));
-    let (window, _view) =
+    let opened =
         gpui_kit::open_window(
                               WindowOptions { titlebar: Some(
             TitlebarOptions { title: Some(title.to_owned().into()),
@@ -65,12 +60,8 @@ pub fn open_inspector_window(item_id: Arc<str>, title: &str,
                                                                  window, cx)
                                     })
                               },
-        ).expect("failed to open inspector window");
-    // See `open_library_window`'s matching comment: `gpui_kit::open_window`
-    // wraps the view in a `Root`, so the window's root entity type is always
-    // `Root`.
-    window.downcast::<Root>()
-          .expect("open_window's root entity is always Root")
+        );
+    rooted(opened, cx, |_, _, _| {})
 }
 
 /// Size of an inspector window that has no saved place: wide enough for the

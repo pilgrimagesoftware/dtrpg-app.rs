@@ -28,10 +28,8 @@ use dtrpg_core::{
 };
 use gpui::{
     AnyElement, AppContext, ClipboardItem, Context, Entity, FocusHandle, Focusable,
-    InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Render, Styled,
-    WindowHandle, div, px,
+    InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Render, Styled, div, px,
 };
-use gpui_kit::component::Root;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::dialog::{
@@ -55,7 +53,7 @@ use crate::ui::actions::{
 };
 use crate::ui::app::{
     CollectionsServiceFactory, LoginServiceFactory, MenuBarHandle, ServiceFactory, ViewMenuState,
-    install_menus, open_about_window, open_inspector_window, open_settings_window,
+    WindowSlot, install_menus, open_about_window, open_inspector_window, open_settings_window,
     save_library_window_bounds_soon,
 };
 use crate::ui::views::dialog::smart_collection::editor::open_smart_collection_editor;
@@ -158,20 +156,20 @@ pub struct LibraryRootView {
     /// Handle to the currently-open settings window, if any. Used by the
     /// `ShowSettings` action to bring an already-open window to front instead
     /// of opening a duplicate; `None` when no settings window is open.
-    settings_window:             Option<WindowHandle<Root>>,
+    settings_window:             WindowSlot,
     /// Handle to the currently-open "Report a Feature/Bug" window, if any.
     /// Used by the `ReportFeatureBug` action to bring an already-open window
     /// to front instead of opening a duplicate; `None` when no report window
     /// is open.
-    report_feature_bug_window:   Option<WindowHandle<Root>>,
+    report_feature_bug_window:   WindowSlot,
     /// Handle to the currently-open About window, if any. Used by the
     /// `About` action to bring an already-open window to front instead of
     /// opening a duplicate; `None` when no About window is open.
-    about_window:                Option<WindowHandle<Root>>,
+    about_window:                WindowSlot,
     /// Handles to the open popped-out inspector windows, by item id. Used to
     /// bring an item's existing window to front instead of opening a second
     /// one.
-    inspector_windows:           HashMap<Arc<str>, WindowHandle<Root>>,
+    inspector_windows:           HashMap<Arc<str>, WindowSlot>,
     /// Popped-out inspectors remembered from the last session whose item has
     /// not reached the catalog yet. Each reopens as soon as its item
     /// arrives.
@@ -216,9 +214,9 @@ pub(crate) struct Session {
     settings:                   Entity<SettingsController>,
     activity:                   Entity<ActivityController>,
     auth_state:                 Entity<AuthStateController>,
-    report_feature_bug_window:  Option<WindowHandle<Root>>,
-    about_window:               Option<WindowHandle<Root>>,
-    inspector_windows:          HashMap<Arc<str>, WindowHandle<Root>>,
+    report_feature_bug_window:  WindowSlot,
+    about_window:               WindowSlot,
+    inspector_windows:          HashMap<Arc<str>, WindowSlot>,
     pending_inspector_restores: Vec<InspectorWindowPref>,
 }
 
@@ -242,8 +240,8 @@ impl LibraryRootView {
                                 settings,
                                 activity,
                                 auth_state,
-                                report_feature_bug_window: None,
-                                about_window: None,
+                                report_feature_bug_window: WindowSlot::default(),
+                                about_window: WindowSlot::default(),
                                 inspector_windows: HashMap::new(),
                                 pending_inspector_restores: inspector_windows::windows_to_reopen() };
         Self::attach(window, cx, session, startup_api_key)
@@ -255,8 +253,8 @@ impl LibraryRootView {
                   settings:                   self.settings.clone(),
                   activity:                   self.activity.clone(),
                   auth_state:                 self.auth_state.clone(),
-                  report_feature_bug_window:  self.report_feature_bug_window,
-                  about_window:               self.about_window,
+                  report_feature_bug_window:  self.report_feature_bug_window.clone(),
+                  about_window:               self.about_window.clone(),
                   inspector_windows:          self.inspector_windows.clone(),
                   pending_inspector_restores: self.pending_inspector_restores.clone(), }
     }
@@ -360,7 +358,7 @@ impl LibraryRootView {
                save_debounce: Debounce::new(),
                bounds_debounce: Debounce::new(),
                root_focus,
-               settings_window: None,
+               settings_window: WindowSlot::default(),
                report_feature_bug_window,
                about_window,
                inspector_windows,

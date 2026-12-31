@@ -21,7 +21,8 @@ Use `0000-template.md` as the starting point for a new record.
 | [0009](0009-do-not-read-tag-colors-from-files.md) | Do not read tag colors from files | Accepted |
 | [0010](0010-guard-the-render-path-against-catalog-scans.md) | Guard the render path against catalog scans | Accepted |
 | [0011](0011-animate-content-changes-by-fading-the-region.md) | Animate content changes by fading the region | Proposed |
-| [0012](0012-pin-gpui-kit-0-12.md) | Pin gpui-kit 0.12.0 | Accepted |
+| [0012](0012-pin-gpui-kit-0-12.md) | Pin gpui-kit 0.12.0 | Superseded by 0013 |
+| [0013](0013-gpui-kit-1-2-and-postillion.md) | Move to gpui-kit 1.2.0 and use Postillion for reporting | Accepted |
 
 Add a row here when a record is added, and update the Status column when a
 later record supersedes part of an earlier one.

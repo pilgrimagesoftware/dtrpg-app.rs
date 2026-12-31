@@ -1,6 +1,6 @@
-use gpui::{AppContext as _, Entity, TestAppContext};
+use gpui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext};
 
-use super::{ActivityWindowHandle, open_activity_window};
+use super::open_activity_window;
 use crate::controllers::activity::ActivityController;
 use crate::data::theme::LibriTheme;
 use crate::ui::windows::activity::ActivityWindowView;
@@ -18,6 +18,12 @@ fn open(activity: &Entity<ActivityController>, cx: &mut TestAppContext) {
     cx.run_until_parked();
 }
 
+fn only_window(cx: &mut TestAppContext) -> AnyWindowHandle {
+    let windows = cx.windows();
+    assert_eq!(windows.len(), 1);
+    windows[0]
+}
+
 #[gpui::test]
 fn asking_again_leaves_one_window(cx: &mut TestAppContext) {
     let activity = setup(cx);
@@ -30,7 +36,7 @@ fn asking_again_leaves_one_window(cx: &mut TestAppContext) {
 fn asking_from_the_window_itself_leaves_one_window(cx: &mut TestAppContext) {
     let activity = setup(cx);
     open(&activity, cx);
-    let window = cx.update(|cx| cx.global::<ActivityWindowHandle>().0);
+    let window = only_window(cx);
     let asked = window.update(cx, |_, _, cx| open_activity_window(activity.clone(), cx));
     assert!(asked.is_ok());
     cx.run_until_parked();
@@ -41,7 +47,7 @@ fn asking_from_the_window_itself_leaves_one_window(cx: &mut TestAppContext) {
 fn a_closed_window_can_be_opened_again(cx: &mut TestAppContext) {
     let activity = setup(cx);
     open(&activity, cx);
-    let window = cx.update(|cx| cx.global::<ActivityWindowHandle>().0);
+    let window = only_window(cx);
     let closed = window.update(cx, |_, window, _| window.remove_window());
     assert!(closed.is_ok());
     cx.run_until_parked();

@@ -6,8 +6,8 @@ use dtrpg_core::services::{
 };
 use dtrpg_core::util::sort::{SortDirection, SortMethod};
 use gpui::*;
+use gpui_kit::component::init;
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::{Root, init};
 use rust_i18n::t;
 use tracing::warn;
 
@@ -87,19 +87,14 @@ const SETTINGS_DEFAULT_SIZE: (Pixels, Pixels) = (px(900.), px(680.));
 /// close/reopen. Wires the window's close event to `SettingsController::close`
 /// so the panel-visibility state stays in sync even when the user closes the
 /// window via its native close control rather than Escape.
-///
-/// # Panics
-///
-/// Panics if the window cannot be opened.
-#[allow(clippy::expect_used)]
 pub fn open_settings_window(settings: Entity<SettingsController>,
                             library: Entity<LibraryController>,
                             file_opener_extension_input: Entity<InputState>, cx: &mut App)
-                            -> WindowHandle<Root> {
+                            -> Opened {
     let settings_for_close = settings.clone();
     let window_size = Size { width:  SETTINGS_DEFAULT_SIZE.0,
                              height: SETTINGS_DEFAULT_SIZE.1, };
-    let (window, _view) = gpui_kit::open_window(
+    let opened = gpui_kit::open_window(
         WindowOptions {
             // `appears_transparent: true` hides the native opaque title
             // bar and title text (same pattern as the main library window's
@@ -144,29 +139,17 @@ pub fn open_settings_window(settings: Entity<SettingsController>,
                 SettingsWindowView::new(window, cx, settings, library, file_opener_extension_input)
             })
         },
-    )
-    .expect("failed to open settings window");
-    // See `open_library_window`'s matching comment: `gpui_kit::open_window`
-    // wraps the view in a `Root`, so the window's root entity type is
-    // always `Root`.
-    window.downcast::<Root>()
-          .expect("open_window's root entity is always Root")
+    );
+    rooted(opened, cx, |_, _, _| {})
 }
 
-/// Opens the About window as a separate, non-modal window (matching Knot's
-/// and Fernrohr's About window) rather than a dialog overlaid on the main
-/// library window.
-///
-/// # Panics
-///
-/// Panics if the window cannot be opened.
-#[allow(clippy::expect_used)]
 mod about;
 mod activity_window;
 mod cover_viewer;
 mod inspector_window;
 mod library_window;
 mod window_bounds;
+mod window_slot;
 
 pub use about::open_about_window;
 pub use activity_window::open_activity_window;
@@ -179,6 +162,8 @@ pub use window_bounds::{
     save_library_window_bounds, save_library_window_bounds_soon, save_settings_window_bounds,
     save_settings_window_bounds_soon,
 };
+pub use window_slot::Opened;
+pub(crate) use window_slot::{WindowSlot, rooted};
 
 /// Initializes the GPUI application and routes to the login or library window.
 ///
