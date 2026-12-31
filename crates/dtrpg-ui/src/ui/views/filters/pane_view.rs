@@ -122,3 +122,59 @@ impl Render for FiltersPaneView {
                                                      .child(self.catalog_view.clone()))))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    use std::sync::Arc;
+
+    use dtrpg_core::data::index::FacetCount;
+    use gpui::TestAppContext;
+
+    use super::*;
+    use crate::controllers::inspector::{InspectorController, InspectorPlacement};
+    use crate::controllers::library::tests::support::{ScriptedTransport, fixture};
+    use crate::controllers::settings::SettingsController;
+    use crate::controllers::settings::tests::UnusedLoginService;
+
+    #[gpui::test]
+    fn the_pane_redraws_only_when_the_facets_differ(cx: &mut TestAppContext) {
+        let library = fixture(cx, ScriptedTransport::open(), 1, &[]);
+        cx.update(|cx| {
+              gpui_kit::component::init(cx);
+              cx.set_global(LibriTheme::default_theme());
+          });
+        let controller = library.controller.clone();
+        let settings = cx.new(|_| SettingsController::for_test(Arc::new(UnusedLoginService)));
+        let (pane, cx) =
+            cx.add_window_view(|window, cx| {
+                  let inspector = cx.new(|_| InspectorController::new(InspectorPlacement::Docked));
+                  let catalog =
+                      cx.new(|cx| {
+                            CatalogView::new(window, cx, controller.clone(), settings, inspector)
+                        });
+                  let input = cx.new(|cx| InputState::new(window, cx));
+                  FiltersPaneView::new(cx, controller, input, catalog)
+              });
+        cx.run_until_parked();
+        let redraws = Rc::new(Cell::new(0));
+        let seen = redraws.clone();
+        cx.update(|_, cx| {
+              cx.observe(&pane, move |_, _| seen.set(seen.get() + 1))
+                .detach();
+          });
+
+        pane.update(cx, |pane, cx| pane.refresh(cx));
+        cx.run_until_parked();
+        assert_eq!(redraws.get(), 0, "equal facets");
+
+        pane.update(cx, |pane, cx| {
+                pane.facets.tags = vec![FacetCount { value: "gone".to_owned(),
+                                                     count: 1, }];
+                pane.refresh(cx);
+            });
+        cx.run_until_parked();
+        assert_eq!(redraws.get(), 1, "a changed value list");
+    }
+}

@@ -18,8 +18,9 @@ pub struct FacetCount {
     pub count: usize,
 }
 
-/// Counts the items matching `filter` by each value of `field`, the most
-/// common value first, then by name.
+/// Counts the items matching `filter` by each value of `field`, ordered by
+/// name ignoring case (availability: downloaded, then cloud). The order does
+/// not depend on the counts, so values keep their places as the filter changes.
 ///
 /// Only the fields a facet can show are counted; any other gives no values.
 /// Items with nothing in the field (no game system, say) are not counted
@@ -37,7 +38,8 @@ pub(in crate::data::index) fn facet_counts(conn: &Connection, filter: &ItemFilte
     let sql = match field {
         Field::Availability => {
             format!("SELECT status, COUNT(*) FROM items {where_clause} \
-                     GROUP BY status ORDER BY COUNT(*) DESC, status")
+                     GROUP BY status \
+                     ORDER BY CASE status WHEN 'downloaded' THEN 0 ELSE 1 END, status")
         }
         Field::System | Field::Type | Field::Format | Field::Genre => {
             let category = field.category().unwrap_or_default().to_lowercase();
@@ -48,21 +50,21 @@ pub(in crate::data::index) fn facet_counts(conn: &Connection, filter: &ItemFilte
                      WHERE ulower(f.category) = ?{n} \
                      AND f.item_id IN (SELECT id FROM items {where_clause}) \
                      GROUP BY ulower(f.name) \
-                     ORDER BY COUNT(DISTINCT f.item_id) DESC, ulower(MIN(f.name))")
+                     ORDER BY ulower(MIN(f.name)), MIN(f.name)")
         }
         Field::Tag => {
             format!("SELECT MIN(tg.name), COUNT(DISTINCT it.item_id) \
                      FROM item_tags it JOIN tags tg ON tg.id = it.tag_id \
                      WHERE it.item_id IN (SELECT id FROM items {where_clause}) \
                      GROUP BY ulower(tg.name) \
-                     ORDER BY COUNT(DISTINCT it.item_id) DESC, ulower(MIN(tg.name))")
+                     ORDER BY ulower(MIN(tg.name)), MIN(tg.name)")
         }
         Field::Location => {
             format!("SELECT MIN(fl.location), COUNT(DISTINCT fl.item_id) \
                      FROM file_locations fl \
                      WHERE fl.item_id IN (SELECT id FROM items {where_clause}) \
                      GROUP BY ulower(fl.location) \
-                     ORDER BY COUNT(DISTINCT fl.item_id) DESC, ulower(MIN(fl.location))")
+                     ORDER BY ulower(MIN(fl.location)), MIN(fl.location)")
         }
         Field::Publisher | Field::Collection => return Ok(Vec::new()),
     };

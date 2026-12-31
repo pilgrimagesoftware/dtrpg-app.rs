@@ -25,13 +25,15 @@ use crate::data::theme::ColorTokens;
 use crate::ui::views::dialog::smart_collection::editor::open_smart_collection_editor;
 use crate::view_models::smart_collection_editor::SmartCollectionDraft;
 
-/// The facets the column lists, in order, with the heading of each.
+/// The facets the column lists, with the heading of each. Ordered from what a
+/// user narrows by first (is it here, what kind of product) to last (where it
+/// is, their own labels).
 const FACET_SECTIONS: [(Field, &str); 7] = [(Field::Availability, "filters.availability"),
-                                            (Field::System, "filters.system"),
                                             (Field::Type, "filters.type"),
-                                            (Field::Location, "filters.location"),
-                                            (Field::Format, "filters.format"),
+                                            (Field::System, "filters.system"),
                                             (Field::Genre, "filters.genre"),
+                                            (Field::Format, "filters.format"),
+                                            (Field::Location, "filters.location"),
                                             (Field::Tag, "filters.tags")];
 
 /// Replaces the search box text with the free text of `query`, whose terms
@@ -97,15 +99,18 @@ pub fn without_hidden_values(facets: &Facets, choices: &FilterValueChoices) -> F
              tags:         facets.tags.clone(), }
 }
 
+/// The sections with at least one value, in `FACET_SECTIONS` order.
+fn shown_sections(facets: &Facets) -> impl Iterator<Item = (Field, &'static str)> {
+    FACET_SECTIONS.into_iter()
+                  .filter(|(field, _)| !counts_for(facets, *field).is_empty())
+}
+
 /// Renders one facet: a heading and a checkbox with a count for each value.
 fn render_facet_section(field: Field, heading_key: &str, facets: &Facets, query: &SearchQuery,
                         search_input: &Entity<InputState>,
                         controller: &Entity<LibraryController>, colors: &ColorTokens)
-                        -> Option<impl IntoElement + use<>> {
+                        -> impl IntoElement + use<> {
     let counts = counts_for(facets, field);
-    if counts.is_empty() {
-        return None;
-    }
     let largest = counts.iter()
                         .map(|count| count.count)
                         .max()
@@ -143,13 +148,13 @@ fn render_facet_section(field: Field, heading_key: &str, facets: &Facets, query:
                                      .rounded(px(2.0))
                                      .bg(colors.accent_soft)))
     });
-    Some(div().flex()
-              .flex_col()
-              .gap(px(6.0))
-              .child(div().text_xs()
-                          .text_color(colors.text_secondary)
-                          .child(t!(heading_key).to_string().to_uppercase()))
-              .children(rows))
+    div().flex()
+         .flex_col()
+         .gap(px(6.0))
+         .child(div().text_xs()
+                     .text_color(colors.text_secondary)
+                     .child(t!(heading_key).to_string().to_uppercase()))
+         .children(rows)
 }
 
 /// Renders the filters column: the facets of the items on show, each with a
@@ -158,15 +163,15 @@ pub fn render_filters_column(facets: &Facets, query: &SearchQuery,
                              search_input: &Entity<InputState>,
                              controller: &Entity<LibraryController>, colors: &ColorTokens)
                              -> impl IntoElement + use<> {
-    let sections = FACET_SECTIONS.iter().filter_map(|(field, heading_key)| {
-                                            render_facet_section(*field,
-                                                                 heading_key,
-                                                                 facets,
-                                                                 query,
-                                                                 search_input,
-                                                                 controller,
-                                                                 colors)
-                                        });
+    let sections = shown_sections(facets).map(|(field, heading_key)| {
+                                             render_facet_section(field,
+                                                                  heading_key,
+                                                                  facets,
+                                                                  query,
+                                                                  search_input,
+                                                                  controller,
+                                                                  colors)
+                                         });
     div().id("filters-column")
          .w_full()
          .flex_none()
@@ -261,10 +266,37 @@ mod tests {
                     "filters.system",
                     "filters.format",
                     "filters.genre",
+                    "filters.location",
                     "filters.tags"]
         {
             assert_ne!(t!(key).to_string(), key, "{key} has no text");
         }
+    }
+
+    #[test]
+    fn sections_are_listed_from_availability_to_tags() {
+        assert_eq!(FACET_SECTIONS.map(|(field, _)| field),
+                   [Field::Availability,
+                    Field::Type,
+                    Field::System,
+                    Field::Genre,
+                    Field::Format,
+                    Field::Location,
+                    Field::Tag]);
+    }
+
+    #[test]
+    fn a_section_with_no_values_is_left_out_without_moving_the_others() {
+        let one = vec![FacetCount { value: "x".to_owned(),
+                                    count: 1, }];
+        let facets = Facets { types: one.clone(),
+                              formats: one.clone(),
+                              tags: one,
+                              ..Facets::default() };
+
+        let shown: Vec<Field> = shown_sections(&facets).map(|(field, _)| field).collect();
+
+        assert_eq!(shown, [Field::Type, Field::Format, Field::Tag]);
     }
 
     #[test]
