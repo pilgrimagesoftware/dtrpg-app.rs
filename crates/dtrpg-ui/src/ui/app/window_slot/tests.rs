@@ -61,3 +61,19 @@ fn closing_before_the_window_is_up_removes_it(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(window.update(cx, |_, _, _| ()).is_err());
 }
+
+#[gpui::test]
+fn focusing_brings_an_open_window_forward(cx: &mut TestAppContext) {
+    let first = window(cx);
+    let slot = WindowSlot::default();
+    cx.update(|cx| slot.show(cx, move |_| Task::ready(Ok(first))));
+    cx.run_until_parked();
+    let second = window(cx);
+    cx.update(|cx| {
+          second.update(cx, |_, window, _| window.activate_window())
+                .ok();
+          slot.focus(cx);
+      });
+    cx.run_until_parked();
+    cx.update(|cx| assert_eq!(cx.active_window(), Some(first.into())));
+}

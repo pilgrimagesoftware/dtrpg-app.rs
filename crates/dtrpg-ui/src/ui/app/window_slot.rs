@@ -59,6 +59,17 @@ impl WindowSlot {
           });
     }
 
+    /// Brings the window to the front if it is open. Like [`Self::show`], takes
+    /// effect after the current update.
+    pub(crate) fn focus(&self, cx: &mut App) {
+        let slot = self.clone();
+        cx.defer(move |cx| {
+              if let State::Open(window) = slot.0.get() {
+                  let _ = window.update(cx, |_, window, _| window.activate_window());
+              }
+          });
+    }
+
     /// Closes the window, or abandons the request for one. Returns whether
     /// there was either.
     pub(crate) fn close(&self, cx: &mut App) -> bool {

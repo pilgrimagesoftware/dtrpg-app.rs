@@ -153,21 +153,14 @@ pub struct LibraryRootView {
     /// Default focus handle for the root div, ensuring menu-triggered actions
     /// always have a dispatch path even before any child element grabs focus.
     root_focus:                  FocusHandle,
-    /// Handle to the currently-open settings window, if any. Used by the
-    /// `ShowSettings` action to bring an already-open window to front instead
-    /// of opening a duplicate; `None` when no settings window is open.
+    /// The settings window. `ShowSettings` brings an open or opening one
+    /// forward instead of opening another.
     settings_window:             WindowSlot,
-    /// Handle to the currently-open "Report a Feature/Bug" window, if any.
-    /// Used by the `ReportFeatureBug` action to bring an already-open window
-    /// to front instead of opening a duplicate; `None` when no report window
-    /// is open.
+    /// The "Report a Feature/Bug" window, shown once like the settings window.
     report_feature_bug_window:   WindowSlot,
-    /// Handle to the currently-open About window, if any. Used by the
-    /// `About` action to bring an already-open window to front instead of
-    /// opening a duplicate; `None` when no About window is open.
+    /// The About window, shown once like the settings window.
     about_window:                WindowSlot,
-    /// Handles to the open popped-out inspector windows, by item id. Used to
-    /// bring an item's existing window to front instead of opening a second
+    /// The popped-out inspector windows, by item id, so an item has at most
     /// one.
     inspector_windows:           HashMap<Arc<str>, WindowSlot>,
     /// Popped-out inspectors remembered from the last session whose item has

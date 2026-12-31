@@ -5,7 +5,7 @@ use dtrpg_core::platform::PlatformKind;
 use gpui::{AppContext as _, Empty, MenuItem, TestAppContext, WindowHandle, px, size};
 use gpui_kit::component::Root;
 
-use super::close_after;
+use super::{close_after, on_failure};
 use crate::ui::actions::ShowLibrary;
 use crate::ui::app::{ViewMenuState, build_menus_for};
 
@@ -39,6 +39,18 @@ fn replacing_the_only_window_never_leaves_none(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!emptied.get());
     assert_eq!(cx.windows().len(), 1);
+}
+
+#[gpui::test]
+fn a_window_that_does_not_open_runs_the_failure_step(cx: &mut TestAppContext) {
+    let failed = Rc::new(Cell::new(false));
+    let seen = Rc::clone(&failed);
+    cx.update(|cx| {
+          let opened = gpui::Task::ready(Err(gpui::private::anyhow::anyhow!("no display")));
+          on_failure(opened, cx, move |_| seen.set(true)).detach();
+      });
+    cx.run_until_parked();
+    assert!(failed.get());
 }
 
 #[test]

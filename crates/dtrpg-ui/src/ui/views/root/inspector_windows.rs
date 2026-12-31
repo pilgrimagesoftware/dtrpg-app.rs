@@ -70,6 +70,10 @@ impl LibraryRootView {
                              saved_bounds: Option<WindowBoundsPref>, cx: &mut Context<Self>) {
         let Some(item) = self.controller.read(cx).item_by_id(item_id)
         else {
+            // The item can leave the catalog while its window stays up.
+            if let Some(slot) = self.inspector_windows.get(item_id) {
+                slot.focus(cx);
+            }
             return;
         };
         let title = item.title.clone();

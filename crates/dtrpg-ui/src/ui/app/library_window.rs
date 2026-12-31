@@ -3,7 +3,7 @@
 use gpui::*;
 use gpui_kit::component::Root;
 use rust_i18n::t;
-use tracing::debug;
+use tracing::{debug, error};
 
 use super::window_bounds::restore_library_window_bounds;
 use super::window_slot::{Opened, WindowSlot, rooted};
@@ -41,6 +41,9 @@ fn library_slot(cx: &mut App) -> WindowSlot {
 /// kicks off a background re-authentication and transitions to authenticated on
 /// success.
 ///
+/// Quits the app if the window cannot be opened, rather than leaving a process
+/// with no window.
+///
 /// # Panics
 ///
 /// Panics if `ServiceFactory` has not been set.
@@ -48,13 +51,14 @@ pub fn open_library_window(startup_api_key: Option<String>, cx: &mut App) {
     let service = (cx.global::<ServiceFactory>().0)(None);
     let collections_service = (cx.global::<CollectionsServiceFactory>().0)(None);
     library_slot(cx).show(cx, move |cx| {
-                        create_window(cx, move |window, cx| {
+                        let opened = create_window(cx, move |window, cx| {
                             LibraryRootView::new(window,
                                                  cx,
                                                  service,
                                                  collections_service,
                                                  startup_api_key)
-                        })
+                        });
+                        on_failure(opened, cx, |cx| cx.quit())
                     });
 }
 
@@ -78,6 +82,18 @@ pub fn show_library_window(cx: &mut App) {
                             view.update(cx, |view, cx| view.close_settings_window(cx));
                         })
                     });
+}
+
+/// Runs `failed` if the window does not open.
+fn on_failure(opened: Opened, cx: &mut App, failed: impl FnOnce(&mut App) + 'static) -> Opened {
+    cx.spawn(async move |cx| {
+          let result = opened.await;
+          if let Err(e) = &result {
+              error!("startup window did not open: {e:#}");
+              cx.update(failed);
+          }
+          result
+      })
 }
 
 /// Closes the old window once the replacement is open. The other order quits
