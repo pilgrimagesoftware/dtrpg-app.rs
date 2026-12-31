@@ -219,7 +219,6 @@ impl Session {
                activity,
                auth_state,
                settings_window: WindowSlot::default(),
-               report_feature_bug_window: WindowSlot::default(),
                about_window: WindowSlot::default(),
                inspector_windows: HashMap::new(),
                pending_inspector_restores: Vec::new() }
