@@ -152,17 +152,17 @@ pub struct LibraryRootView {
     bounds_debounce:            Debounce,
     /// Default focus handle for the root div, ensuring menu-triggered actions
     /// always have a dispatch path even before any child element grabs focus.
-    root_focus:                  FocusHandle,
+    root_focus:                 FocusHandle,
     /// The settings window. `ShowSettings` brings an open or opening one
     /// forward instead of opening another.
-    settings_window:             WindowSlot,
+    settings_window:            WindowSlot,
     /// The "Report a Feature/Bug" window, shown once like the settings window.
-    report_feature_bug_window:   WindowSlot,
+    report_feature_bug_window:  WindowSlot,
     /// The About window, shown once like the settings window.
-    about_window:                WindowSlot,
+    about_window:               WindowSlot,
     /// The popped-out inspector windows, by item id, so an item has at most
     /// one.
-    inspector_windows:           HashMap<Arc<str>, WindowSlot>,
+    inspector_windows:          HashMap<Arc<str>, WindowSlot>,
     /// Popped-out inspectors remembered from the last session whose item has
     /// not reached the catalog yet. Each reopens as soon as its item
     /// arrives.

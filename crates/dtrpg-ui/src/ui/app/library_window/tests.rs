@@ -1,13 +1,12 @@
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use dtrpg_core::data::auth_state::AuthState;
 use dtrpg_core::platform::PlatformKind;
-use gpui::{
-    App, AppContext as _, Entity, MenuItem, TestAppContext,
-};
-use gpui_kit::component::input::InputEvent;
+use gpui::{App, AppContext as _, Entity, MenuItem, TestAppContext};
+use gpui_kit::component::input::{InputEvent, InputState};
 
 use super::{LibraryWindowHandle, create_window, on_failure, show_library_window};
 use crate::controllers::auth_state::AuthStateController;
@@ -18,6 +17,21 @@ use crate::data::theme::LibriTheme;
 use crate::ui::actions::ShowLibrary;
 use crate::ui::app::{ViewMenuState, build_menus_for};
 use crate::ui::views::root::{LibraryRootView, Session};
+
+/// Text typed into the file opener and Anthropic key fields.
+const TYPED: [&str; 2] = ["epub", "not-a-real-key"];
+
+const TYPED_THEME: &str = "unsaved = true";
+
+/// The file opener, Anthropic key and rule value fields.
+fn text_inputs(settings: &Entity<SettingsController>, cx: &App) -> Vec<Entity<InputState>> {
+    let ctrl = settings.read(cx);
+    [ctrl.file_opener_input(),
+     ctrl.anthropic_key_input(),
+     ctrl.rule_editor().input.clone()].into_iter()
+                                      .flatten()
+                                      .collect()
+}
 
 /// The open windows, and the settings controller's file opener input.
 fn settings_state(settings: &Entity<SettingsController>, cx: &mut TestAppContext)
@@ -55,6 +69,25 @@ fn reopening_the_library_keeps_settings_open_and_wired(cx: &mut TestAppContext) 
     cx.run_until_parked();
     let (before, old_input) = settings_state(&settings, cx);
     let library_window = cx.update(|cx| cx.global::<LibraryWindowHandle>().window);
+    settings.update(cx, |ctrl, cx| {
+                ctrl.open_rule_editor(None, &HashMap::new(), cx);
+                ctrl.set_rule_value("Chaosium".to_owned(), cx);
+            });
+    let typed = library_window.update(cx, |_, window, cx| {
+                                  for (input, text) in text_inputs(&settings, cx).iter().zip(TYPED)
+                                  {
+                                      input.update(cx, |state, cx| {
+                                               state.set_value(text, window, cx);
+                                           });
+                                  }
+                                  let editor = settings.read(cx).theme_editor_input();
+                                  if let Some(editor) = editor {
+                                      editor.update(cx, |state, cx| {
+                                                state.set_value(TYPED_THEME, window, cx);
+                                            });
+                                  }
+                              });
+    assert!(typed.is_ok());
     let closed = library_window.update(cx, |_, window, _| window.remove_window());
     assert!(closed.is_ok());
 
@@ -72,6 +105,21 @@ fn reopening_the_library_keeps_settings_open_and_wired(cx: &mut TestAppContext) 
     assert_eq!(after.len(), 2);
     // The file opener field is a new one that reports to the new view.
     assert_ne!(old_input, new_input);
+    cx.update(|cx| {
+          let inputs = text_inputs(&settings, cx);
+          let values = inputs.iter()
+                             .map(|input| input.read(cx).value().to_string())
+                             .collect::<Vec<_>>();
+          assert_eq!(values, [TYPED[0], TYPED[1], "Chaosium"]);
+          let theme = settings.read(cx)
+                              .theme_editor_input()
+                              .map(|editor| editor.read(cx).value().to_string());
+          assert_eq!(theme.as_deref(), Some(TYPED_THEME));
+          let view = cx.global::<LibraryWindowHandle>().view.clone();
+          view.update(cx, |view, cx| view.show_settings(cx));
+      });
+    cx.run_until_parked();
+    assert_eq!(cx.update(|cx| cx.windows().len()), 2);
 
     // Leaving the new field empty cancels the pending row.
     let input = cx.update(|cx| settings.read(cx).file_opener_input());

@@ -7,6 +7,7 @@
 use dtrpg_core::util::search::{SearchQuery, TypedSearch, apply_typed};
 
 use super::*;
+use crate::ui::views::storage::rule_editor::value_placeholder;
 
 /// Builds every input and font-picker entity the Settings window's pages
 /// read, subscribes each to push its value into the `settings` controller,
@@ -57,10 +58,15 @@ pub(super) fn wire_settings_inputs(window: &mut gpui::Window, cx: &mut Context<L
 
     // The Anthropic key is saved to the keychain when the field loses focus,
     // and the field is cleared so the key is not left on screen.
+    let key_text = settings.read(cx)
+                           .anthropic_key_input()
+                           .map(|input| input.read(cx).value())
+                           .unwrap_or_default();
     let anthropic_key_input = cx.new(|cx| {
                                     InputState::new(window, cx)
             .placeholder(t!("agent.summary_key_placeholder").to_string())
             .masked(true)
+            .default_value(key_text)
                                 });
     let settings_for_key = settings.clone();
     cx.subscribe_in(&anthropic_key_input,
@@ -217,7 +223,12 @@ pub(super) fn wire_settings_inputs(window: &mut gpui::Window, cx: &mut Context<L
 
     // One value field serves every kind of placement rule. Its text is kept in
     // the controller as it is typed, so the page can suggest names from it.
-    let rule_value_input = cx.new(|cx| InputState::new(window, cx).default_value(""));
+    let rule = settings.read(cx).rule_editor().clone();
+    let rule_value_input = cx.new(|cx| {
+                                 InputState::new(window, cx)
+            .placeholder(value_placeholder(rule.kind))
+            .default_value(rule.value)
+                             });
     let settings_for_rule = settings.clone();
     cx.subscribe(&rule_value_input,
                  move |_this, input_entity, event: &InputEvent, cx| {
@@ -284,9 +295,14 @@ pub(super) fn build_misc_inputs(window: &mut gpui::Window, cx: &mut Context<Libr
         cx.new(|cx| {
             InputState::new(window, cx).placeholder(t!("collections.name_placeholder").to_string())
         });
+    let extension_text = settings.read(cx)
+                                 .file_opener_input()
+                                 .map(|input| input.read(cx).value())
+                                 .unwrap_or_default();
     let file_opener_extension_input = cx.new(|cx| {
                                             InputState::new(window, cx)
             .placeholder(t!("settings.file_opener_extension_placeholder").to_string())
+            .default_value(extension_text)
                                         });
 
     let publisher_search_input =

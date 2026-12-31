@@ -41,25 +41,11 @@ fn a_closed_window_is_opened_again(cx: &mut TestAppContext) {
     let (slot, opens) = (WindowSlot::default(), Rc::default());
     cx.update(|cx| show(&slot, &opens, window, cx));
     cx.run_until_parked();
-    cx.update(|cx| assert!(slot.close(cx)));
+    let closed = window.update(cx, |_, window, _| window.remove_window());
+    assert!(closed.is_ok());
     cx.update(|cx| show(&slot, &opens, window, cx));
     cx.run_until_parked();
     assert_eq!(opens.get(), 2);
-}
-
-#[gpui::test]
-fn closing_before_the_window_is_up_removes_it(cx: &mut TestAppContext) {
-    let window = window(cx);
-    let slot = WindowSlot::default();
-    let closer = slot.clone();
-    cx.update(|cx| {
-          slot.show(cx, move |cx| {
-                  cx.defer(move |cx| assert!(closer.close(cx)));
-                  cx.spawn(async move |_| Ok(window))
-              });
-      });
-    cx.run_until_parked();
-    assert!(window.update(cx, |_, _, _| ()).is_err());
 }
 
 #[gpui::test]

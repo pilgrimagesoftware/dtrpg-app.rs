@@ -4,7 +4,6 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use gpui::{AnyWindowHandle, App, Entity, Render, Task, WindowHandle, private::anyhow};
 use gpui_kit::component::Root;
@@ -18,9 +17,7 @@ pub type Opened = Task<anyhow::Result<WindowHandle<Root>>>;
 enum State {
     #[default]
     Closed,
-    /// Holds the request's number, so a closed or replaced request is told
-    /// apart from the current one when it resolves.
-    Opening(u64),
+    Opening,
     Open(WindowHandle<Root>),
 }
 
@@ -38,7 +35,7 @@ impl WindowSlot {
         let slot = self.clone();
         cx.defer(move |cx| {
               match slot.0.get() {
-                  State::Opening(_) => return,
+                  State::Opening => return,
                   State::Open(window)
                       if window.update(cx, |_, window, _| window.activate_window())
                                .is_ok() =>
@@ -47,13 +44,11 @@ impl WindowSlot {
                   }
                   State::Open(_) | State::Closed => {}
               }
-              static REQUESTS: AtomicU64 = AtomicU64::new(0);
-              let request = REQUESTS.fetch_add(1, Ordering::Relaxed);
-              slot.0.set(State::Opening(request));
+              slot.0.set(State::Opening);
               let opened = open(cx);
               cx.spawn(async move |cx| {
                     let result = opened.await;
-                    cx.update(|cx| slot.resolve(request, result, cx));
+                    cx.update(|_| slot.resolve(result));
                 })
                 .detach();
           });
@@ -70,29 +65,12 @@ impl WindowSlot {
           });
     }
 
-    /// Closes the window, or abandons the request for one. Returns whether
-    /// there was either.
-    pub(crate) fn close(&self, cx: &mut App) -> bool {
-        match self.0.take() {
-            State::Closed => false,
-            State::Opening(_) => true,
-            State::Open(window) => window.update(cx, |_, window, _| window.remove_window())
-                                         .is_ok(),
-        }
-    }
-
-    fn resolve(&self, request: u64, result: anyhow::Result<WindowHandle<Root>>, cx: &mut App) {
-        let current = matches!(self.0.get(), State::Opening(pending) if pending == request);
+    fn resolve(&self, result: anyhow::Result<WindowHandle<Root>>) {
         match result {
-            Ok(window) if current => self.0.set(State::Open(window)),
-            Ok(window) => {
-                let _ = window.update(cx, |_, window, _| window.remove_window());
-            }
+            Ok(window) => self.0.set(State::Open(window)),
             Err(e) => {
                 error!("failed to open window: {e:#}");
-                if current {
-                    self.0.set(State::Closed);
-                }
+                self.0.set(State::Closed);
             }
         }
     }
