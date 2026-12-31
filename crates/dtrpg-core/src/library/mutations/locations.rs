@@ -2,6 +2,7 @@
 //! was put in.
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{Arc, PoisonError};
 
 use crate::data::storage::StorageConfig;
@@ -9,14 +10,15 @@ use crate::library::Library;
 use crate::util::file_presence::collection_ids_for_item;
 
 impl Library {
-    /// Records the storage location of file number `index` of `item_id`, as the
-    /// placement rules in `storage` choose it now.
+    /// Records that file number `index` of `item_id` is in the location of
+    /// `storage` that `dest`, the path it was downloaded to, lies in.
     ///
-    /// Called when that file's download finishes, so the record says where it
-    /// was put and stays true when the rules change afterwards. The entry's
-    /// other records are left as they are. A failure to write is logged, not
+    /// The destination is chosen when the download starts, so the rules may no
+    /// longer lead there. The entry's other records are left as they are. A
+    /// failure to write, or a location removed meanwhile, is logged, not
     /// returned.
-    pub fn record_file_location(&self, storage: &StorageConfig, item_id: &str, index: u32) {
+    pub fn record_file_location(&self, storage: &StorageConfig, item_id: &str, index: u32,
+                                dest: &Path) {
         let Some(item) = self.item_by_id(item_id)
         else {
             return;
@@ -25,8 +27,15 @@ impl Library {
         else {
             return;
         };
-        let collection_ids = collection_ids_for_item(&item, &self.collections());
-        let root = storage.resolve_root_for(&item.publisher, &collection_ids, file.size_mb);
+        // `dest` is `{root}/items/{publisher}/{file}`.
+        let saved_root = dest.ancestors().nth(3);
+        let Some(root) = storage.roots()
+                                .into_iter()
+                                .find(|root| Some(root.path.as_path()) == saved_root)
+        else {
+            tracing::warn!("no storage location holds the downloaded file; not recorded");
+            return;
+        };
         let written = self.index
                           .lock()
                           .unwrap_or_else(PoisonError::into_inner)
