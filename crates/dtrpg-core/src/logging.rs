@@ -17,6 +17,7 @@
 //! builds without the feature, or any build without a configured DSN, never
 //! initialise Sentry; [`init`] logs exactly which of these cases applies.
 
+use std::borrow::Cow;
 use std::path::PathBuf;
 
 use tracing_appender::non_blocking::WorkerGuard;
@@ -103,7 +104,10 @@ pub fn init() -> LogGuards {
 
         tracing_subscriber::registry().with(filter)
                                       .with(fmt::layer().with_writer(std::io::stderr).compact())
-                                      .with(fmt::layer().with_writer(non_blocking).with_ansi(false))
+                                      .with(fmt::layer().with_writer(move || {
+                                                            RedactBodies(non_blocking.clone())
+                                                        })
+                                                        .with_ansi(false))
                                       .with(sentry_layer(sentry_active))
                                       .init();
 
@@ -237,6 +241,38 @@ fn build_filter() -> EnvFilter {
         .unwrap_or_else(|_| EnvFilter::new("warn,gpui=info"))
 }
 
+/// Keeps response bodies out of the log file, which a bug report can attach to
+/// a public issue. The formatter writes one whole event per call, so this also
+/// covers bodies that span lines.
+struct RedactBodies<W>(W);
+
+impl<W: std::io::Write> std::io::Write for RedactBodies<W> {
+    fn write(&mut self, event: &[u8]) -> std::io::Result<usize> {
+        self.0
+            .write_all(redact_body(&String::from_utf8_lossy(event)).as_bytes())?;
+        Ok(event.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
+/// Cuts `event` where the SDK puts a raw response body: its `payload` field,
+/// or after `(HTTP nnn): ` when an error with no message prints the body.
+fn redact_body(event: &str) -> Cow<'_, str> {
+    let field = event.find("payload=").map(|at| at + "payload=".len());
+    let displayed = event.match_indices("(HTTP ").find_map(|(at, _)| {
+                                                     let start = at + event[at..].find("): ")? + 3;
+                                                     event[start..].starts_with(['{', '[', '<'])
+                                                                   .then_some(start)
+                                                 });
+    match field.into_iter().chain(displayed).min() {
+        Some(cut) => Cow::Owned(format!("{}<redacted>\n", &event[..cut])),
+        None => Cow::Borrowed(event),
+    }
+}
+
 /// The directory the application's rolling `libri.log.*` files are written to.
 pub fn platform_log_dir() -> PathBuf {
     #[cfg(target_os = "macos")]
@@ -255,6 +291,19 @@ pub fn platform_log_dir() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn response_bodies_are_cut_from_log_events() {
+        let cases = [("ERROR decode failed payload={\n  \"email\": \"x\"\n}\n",
+                      "ERROR decode failed payload=<redacted>\n"),
+                     ("WARN API request failed [u] (HTTP 500): <html>\nx\n",
+                      "WARN API request failed [u] (HTTP 500): <redacted>\n"),
+                     ("WARN failed (HTTP 400): Requires a valid Product ID\n",
+                      "WARN failed (HTTP 400): Requires a valid Product ID\n")];
+        for (event, expected) in cases {
+            assert_eq!(redact_body(event), expected);
+        }
+    }
 
     /// Without the `sentry` feature compiled in, status resolution must
     /// always report "not compiled", independent of any configuration.

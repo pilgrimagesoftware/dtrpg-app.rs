@@ -1,5 +1,5 @@
 //! What Libri hands Postillion's "Report Issue" window: the repository, the
-//! report kinds, build diagnostics, the application log, scrub rules for
+//! build diagnostics, the application log, scrub rules for
 //! DriveThruRPG credentials, and this app's text. Postillion owns the window
 //! and files through `gh`, falling back to the browser.
 
@@ -9,15 +9,18 @@ use dtrpg_core::constants::{GH_FALLBACK_DIRS, REPORT_LOG_NAME, REPORT_REPO};
 use dtrpg_core::logging::platform_log_dir;
 use dtrpg_core::platform::{Platform, PlatformIntegration as _};
 use gpui::App;
-use postillion::ui::{Diagnostic, Kind, ReportContext};
+use postillion::ui::{Diagnostic, ReportContext};
 use postillion::{Config, LogSource, ScrubRule};
 use rust_i18n::t;
 
 use crate::build_info;
 
-/// Credential shapes Postillion's built-in scrub doesn't know: the SDK's
-/// `applicationKey` parameter and bare JWTs.
-const SCRUB_RULES: [(&str, &str); 2] = [(r#"(?i)(?P<name>application_?key)(?P<sep>"?\s*[:=]\s*"?)[^\s"',;}&)]+"#,
+/// What Postillion's built-in scrub doesn't know: the SDK's `applicationKey`
+/// parameter, bare JWTs, and response bodies it logged as `payload=`. Rules
+/// work one line at a time; `dtrpg_core::logging` drops multiline bodies before
+/// they reach the file.
+const SCRUB_RULES: [(&str, &str); 3] = [(r"payload=.*", "payload=<redacted>"),
+                                        (r#"(?i)(?P<name>application_?key)(?P<sep>"?\s*[:=]\s*"?)[^\s"',;}&)]+"#,
                                          "${name}${sep}<redacted>"),
                                         (r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",
                                          "<token>")];
@@ -41,15 +44,13 @@ fn config() -> Result<Config, String> {
     Ok(config)
 }
 
+/// No labels and no kind chooser: a `labels=` compose URL is a 404 for people
+/// who may not label, and Postillion can't yet prefix a title by kind.
 fn context() -> Result<ReportContext, String> {
-    let kind = |name: String, label: &str| Kind { name,
-                                                  label: Some(label.to_owned()),
-                                                  ..Kind::default() };
     Ok(ReportContext { config: config()?,
                        diagnostics: diagnostics(),
                        label: None,
-                       kinds: vec![kind(t!("report.kind_bug").into_owned(), "bug"),
-                                   kind(t!("report.kind_feature").into_owned(), "enhancement"),],
+                       kinds: Vec::new(),
                        logs: vec![LogSource { name:      t!("report.log_name").into_owned(),
                                               copy_name: REPORT_LOG_NAME.to_owned(),
                                               path:      newest_log(&platform_log_dir()), }],
@@ -59,7 +60,7 @@ fn context() -> Result<ReportContext, String> {
                        open_url: Some(|url| open::that(url).is_ok()) })
 }
 
-/// Labels stay English: they head lines in the issue body, which whoever
+/// The names stay English: they head lines in the issue body, which whoever
 /// triages it reads.
 fn diagnostics() -> Vec<Diagnostic> {
     [("Version", env!("CARGO_PKG_VERSION")),

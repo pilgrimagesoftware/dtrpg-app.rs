@@ -631,8 +631,6 @@ title_bar:
   report: "Report a Feature/Bug…"
 
 report:
-  kind_bug: "Bug"
-  kind_feature: "Feature Request"
   log_name: "Application log"
 
 report_issue:

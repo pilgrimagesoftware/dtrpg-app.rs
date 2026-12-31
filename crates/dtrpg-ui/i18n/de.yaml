@@ -612,8 +612,6 @@ title_bar:
   report: "Feature/Fehler melden…"
 
 report:
-  kind_bug: "Fehler"
-  kind_feature: "Feature-Wunsch"
   log_name: "Anwendungsprotokoll"
 
 report_issue:

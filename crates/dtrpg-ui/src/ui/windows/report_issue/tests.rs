@@ -1,15 +1,17 @@
-use postillion::scrub::scrub_with;
+use postillion::body::compose_url;
+use postillion::logs::read_all;
 use postillion::ui::keys;
 
 use super::*;
 
 #[test]
-fn drivethrurpg_credentials_and_the_home_directory_are_scrubbed() {
+fn an_attached_log_loses_credentials_emails_payloads_and_the_home_directory() {
     let rules = config().map(|config| config.scrub_rules)
                         .unwrap_or_default();
     assert_eq!(rules.len(), SCRUB_RULES.len());
     let marker = "v4lueToRemove123";
     let blob = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig_part-1";
+    let mailbox = "reader@example.com";
     let lines = [format!("POST /api/vBeta/auth_key?applicationKey={marker}"),
                  format!("application_key: \"{marker}\""),
                  format!("refreshToken={marker}"),
@@ -17,13 +19,28 @@ fn drivethrurpg_credentials_and_the_home_directory_are_scrubbed() {
                  format!("api_key={marker}"),
                  format!("Authorization: {marker}"),
                  format!("got {blob} back"),
+                 format!("signing in {mailbox}"),
+                 format!("decode failed payload={{\"name\":\"{marker}\"}}"),
                  "opened /Users/someone/Library/book.pdf".to_owned()];
+    let Ok(dir) = tempfile::tempdir()
+    else {
+        unreachable!("temp dir");
+    };
+    let path = dir.path().join(REPORT_LOG_NAME);
+    assert!(std::fs::write(&path, lines.join("\n")).is_ok());
+    let source = LogSource { name:      "log".to_owned(),
+                             copy_name: REPORT_LOG_NAME.to_owned(),
+                             path:      Some(path), };
 
-    let scrubbed = scrub_with(&lines.join("\n"), Some("/Users/someone"), &rules);
+    let scrubbed: String =
+        read_all(&[source], Some("/Users/someone"), &rules).into_iter()
+                                                           .filter_map(|log| log.text)
+                                                           .collect();
 
-    assert!(!scrubbed.contains(secret), "{scrubbed}");
-    assert!(!scrubbed.contains(jwt), "{scrubbed}");
-    assert!(!scrubbed.contains("/Users/someone"), "{scrubbed}");
+    assert!(scrubbed.contains("book.pdf"), "{scrubbed}");
+    for removed in [marker, blob, mailbox, "/Users/someone"] {
+        assert!(!scrubbed.contains(removed), "{removed} in {scrubbed}");
+    }
 }
 
 #[test]
@@ -81,14 +98,14 @@ fn every_window_string_resolves() {
 }
 
 #[test]
-fn kinds_file_under_repository_labels() {
-    let labels: Vec<Option<String>> = context().map(|context| context.kinds)
-                                               .unwrap_or_default()
-                                               .into_iter()
-                                               .map(|kind| kind.label)
-                                               .collect();
-    assert_eq!(labels,
-               [Some("bug".to_owned()), Some("enhancement".to_owned())]);
+fn the_browser_link_asks_for_no_label() {
+    let url = context().map(|context| {
+                           let report = context.report("s".to_owned(), "d".to_owned(), 0);
+                           compose_url(REPORT_REPO, &report)
+                       })
+                       .unwrap_or_default();
+    assert!(url.contains("title=s"), "{url}");
+    assert!(!url.contains("labels="), "{url}");
 }
 
 #[test]

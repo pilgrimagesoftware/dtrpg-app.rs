@@ -612,8 +612,6 @@ title_bar:
   report: "Signaler un bug/une fonctionnalité…"
 
 report:
-  kind_bug: "Bug"
-  kind_feature: "Demande de fonctionnalité"
   log_name: "Journal de l’application"
 
 report_issue:
