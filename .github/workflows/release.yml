@@ -20,7 +20,7 @@ on:
 
 jobs:
   release:
-    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-release.yaml@master
+    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-release.yaml@81ec97e9cfea91553587c0fe3839d11b0e00050c # master
     with:
       tag: ${{ inputs.tag }}
       # ci.yml already runs the whole workspace on both Linux and macOS for
@@ -36,9 +36,10 @@ jobs:
         libx11-xcb-dev libxkbcommon-x11-dev libzstd-dev
       release-branch: master
       merge-back-branch: develop
-    secrets:
-      PSW_CI_APP_ID: ${{ secrets.PSW_CI_APP_ID }}
-      PSW_CI_PRIVATE_KEY: ${{ secrets.PSW_CI_PRIVATE_KEY }}
+      environment: release
+      app-id-secret-name: LIBRI_CI_APP_ID
+      private-key-secret-name: LIBRI_CI_PRIVATE_KEY
+    secrets: inherit
 
   # Packages Libri for the released tag and attaches the installers to the
   # release the job above created.
@@ -67,7 +68,7 @@ jobs:
           echo "tag=${{ inputs.tag != '' && inputs.tag || github.ref_name }}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.resolve_tag.outputs.tag }}
           fetch-depth: 0
@@ -90,7 +91,7 @@ jobs:
 
       - name: Create Sentry release
         if: steps.sentry_auth.outputs.present == 'true'
-        uses: getsentry/action-release@v3
+        uses: getsentry/action-release@83a53cd388fe80bdcb17f99958e3639774b6df01 # v3.9.2
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: pilgrimage-software
@@ -112,25 +113,29 @@ jobs:
   # Writes the released version and the DMG's checksum into the Homebrew tap's
   # `Casks/libri.rb`, rendered from packaging/homebrew/libri.rb.in. The release
   # publishes no SHA256SUMS, so the checksum comes from the downloaded DMG. Needs
-  # the PSW CI GitHub App installed on `pilgrimagesoftware/homebrew-tap` with
+  # the libri-ci GitHub App installed on `pilgrimagesoftware/homebrew-tap` with
   # contents: write.
   homebrew:
     needs: package
+    environment: release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag != '' && inputs.tag || github.ref_name }}
 
       - name: Tap token
         id: token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          app-id: ${{ secrets.PSW_CI_APP_ID }}
-          private-key: ${{ secrets.PSW_CI_PRIVATE_KEY }}
+          app-id: ${{ secrets.LIBRI_CI_APP_ID }}
+          private-key: ${{ secrets.LIBRI_CI_PRIVATE_KEY }}
           owner: pilgrimagesoftware
           repositories: homebrew-tap
+          # Only what pushing the cask needs, not every permission the App
+          # was granted on the tap.
+          permission-contents: write
 
       - name: Render the cask
         env:
@@ -158,8 +163,8 @@ jobs:
           mkdir -p tap-repo/Casks
           cp tap/Casks/libri.rb tap-repo/Casks/libri.rb
           cd tap-repo
-          git config user.name "psw-ci[bot]"
-          git config user.email "psw-ci[bot]@users.noreply.github.com"
+          git config user.name "libri-ci[bot]"
+          git config user.email "376107689+libri-ci[bot]@users.noreply.github.com"
           git add Casks/libri.rb
           git diff --cached --quiet && { echo "cask already current"; exit 0; }
           git commit -m "chore(libri): update to ${TAG#v}"
