@@ -47,9 +47,9 @@ use self::panel_widths::{restored_inspector_width, restored_sidebar_width, save_
 use self::wiring_subscriptions::RootViewEntities;
 use crate::ui::actions::{
     About, AddCollection, CheckItemAvailability, FocusSearch, NewSmartCollection,
-    RefreshThumbnails, ReloadCatalog, ReportFeatureBug, ShowActivity, ShowAlertHistory,
-    ShowSettings, SortAscending, SortByDateAdded, SortByPages, SortByPublisher, SortByTitle,
-    SortDescending, ToggleGroupByPublisher, ToggleGroupByTag, ViewAsGrid, ViewAsList, ViewAsThumbs,
+    RefreshThumbnails, ReloadCatalog, ShowActivity, ShowAlertHistory, ShowSettings, SortAscending,
+    SortByDateAdded, SortByPages, SortByPublisher, SortByTitle, SortDescending,
+    ToggleGroupByPublisher, ToggleGroupByTag, ViewAsGrid, ViewAsList, ViewAsThumbs,
 };
 use crate::ui::app::{
     CollectionsServiceFactory, LoginServiceFactory, MenuBarHandle, ServiceFactory, ViewMenuState,
@@ -68,7 +68,6 @@ use crate::ui::views::{
     title_bar::render_title_bar,
     toolbar::render_toolbar,
 };
-use crate::ui::windows::report_feature_bug::open_report_feature_bug_window;
 use crate::util::debounce::{Debounce, SAVE_DELAY};
 use crate::view_models::smart_collection_editor::SmartCollectionDraft;
 use crate::{
@@ -156,8 +155,6 @@ pub struct LibraryRootView {
     /// The settings window. `ShowSettings` brings an open or opening one
     /// forward instead of opening another.
     settings_window:            WindowSlot,
-    /// The "Report a Feature/Bug" window, shown once like the settings window.
-    report_feature_bug_window:  WindowSlot,
     /// The About window, shown once like the settings window.
     about_window:               WindowSlot,
     /// The popped-out inspector windows, by item id, so an item has at most
@@ -204,7 +201,6 @@ pub(crate) struct Session {
     activity:                   Entity<ActivityController>,
     auth_state:                 Entity<AuthStateController>,
     settings_window:            WindowSlot,
-    report_feature_bug_window:  WindowSlot,
     about_window:               WindowSlot,
     inspector_windows:          HashMap<Arc<str>, WindowSlot>,
     pending_inspector_restores: Vec<InspectorWindowPref>,
@@ -223,7 +219,6 @@ impl Session {
                activity,
                auth_state,
                settings_window: WindowSlot::default(),
-               report_feature_bug_window: WindowSlot::default(),
                about_window: WindowSlot::default(),
                inspector_windows: HashMap::new(),
                pending_inspector_restores: Vec::new() }
@@ -251,7 +246,6 @@ impl LibraryRootView {
                                 activity,
                                 auth_state,
                                 settings_window: WindowSlot::default(),
-                                report_feature_bug_window: WindowSlot::default(),
                                 about_window: WindowSlot::default(),
                                 inspector_windows: HashMap::new(),
                                 pending_inspector_restores: inspector_windows::windows_to_reopen() };
@@ -265,7 +259,6 @@ impl LibraryRootView {
                   activity:                   self.activity.clone(),
                   auth_state:                 self.auth_state.clone(),
                   settings_window:            self.settings_window.clone(),
-                  report_feature_bug_window:  self.report_feature_bug_window.clone(),
                   about_window:               self.about_window.clone(),
                   inspector_windows:          self.inspector_windows.clone(),
                   pending_inspector_restores: self.pending_inspector_restores.clone(), }
@@ -281,7 +274,6 @@ impl LibraryRootView {
                       activity,
                       auth_state,
                       settings_window,
-                      report_feature_bug_window,
                       about_window,
                       inspector_windows,
                       pending_inspector_restores, } = session;
@@ -375,7 +367,6 @@ impl LibraryRootView {
                bounds_debounce: Debounce::new(),
                root_focus,
                settings_window,
-               report_feature_bug_window,
                about_window,
                inspector_windows,
                pending_inspector_restores,

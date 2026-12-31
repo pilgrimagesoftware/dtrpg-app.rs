@@ -50,6 +50,8 @@ uuid = { version = "1", features = ["v4"] }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11"] }
 gpui-kit = "=1.2.0"
+# Requires the same gpui-kit release; bump them together.
+postillion = "0.5"
 cocoa = "=0.27.0"
 cocoa-foundation = "=0.2.1"
 core-foundation = "=0.10.1"
