@@ -2,36 +2,145 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use dtrpg_core::data::collection::entry::CollectionEntry;
 use dtrpg_core::data::enums::ItemStatus;
+use dtrpg_core::data::storage::{StorageConfig, collection_dir};
+use dtrpg_core::util::file_presence::resolved_file_path;
 use gpui::TestAppContext;
 
 use super::support::*;
 
-#[gpui::test]
-fn removing_one_of_two_downloaded_files_deletes_only_that_file(cx: &mut TestAppContext) {
-    let mut item = item_with_files("a", 11, 2);
-    for file in &mut item.files {
+const ORDER_PRODUCT: u64 = 11;
+
+/// An entry "a" of downloaded files called `names`, a storage root under a
+/// temporary folder, and the paths the downloads put the files at.
+struct Case {
+    fixture: Fixture,
+    storage: StorageConfig,
+    paths:   Vec<PathBuf>,
+    _root:   tempfile::TempDir,
+}
+
+fn case(cx: &mut TestAppContext, names: &[&str]) -> Case {
+    let mut item = item_with_files("a", ORDER_PRODUCT, names.len() as u32);
+    for (file, name) in item.files.iter_mut().zip(names) {
+        file.name = Arc::from(*name);
         file.downloaded = true;
     }
     item.recompute_status();
+    let root = tempfile::tempdir().unwrap();
+    let storage = StorageConfig::for_test(root.path().to_path_buf()).with_create_collections(true);
+    let paths: Vec<PathBuf> = item.files
+                                  .iter()
+                                  .map(|file| resolved_file_path(&storage, &item, file))
+                                  .collect();
+    std::fs::create_dir_all(paths[0].parent().unwrap()).unwrap();
+    for path in &paths {
+        std::fs::write(path, b"x").unwrap();
+    }
     let fixture = fixture_with(cx,
                                ScriptedTransport::open(),
                                ScriptedLibrary::open(),
                                3,
                                vec![item]);
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("File 0.pdf"), b"0").unwrap();
-    std::fs::write(dir.path().join("File 1.pdf"), b"1").unwrap();
+    Case { fixture,
+           storage,
+           paths,
+           _root: root }
+}
 
-    fixture.controller.update(cx, |ctrl, cx| {
-                          ctrl.remove_file_download("a", 0, dir.path(), cx)
-                      });
+fn remove(case: &Case, cx: &mut TestAppContext, index: usize, name: &str) {
+    let file_id = format!("a-{index}");
+    case.fixture.controller.update(cx, |ctrl, cx| {
+                               ctrl.remove_file_download("a", &file_id, name, &case.storage, cx)
+                           });
+}
 
-    assert!(!dir.path().join("File 0.pdf").exists());
-    assert!(dir.path().join("File 1.pdf").exists());
-    let item = fixture.controller
-                      .read_with(cx, |ctrl, _| ctrl.item_by_id("a").unwrap());
+fn item(case: &Case, cx: &mut TestAppContext) -> dtrpg_core::data::library::LibraryItem {
+    case.fixture
+        .controller
+        .read_with(cx, |ctrl, _| ctrl.item_by_id("a").unwrap())
+}
+
+#[gpui::test]
+fn removing_one_of_two_downloaded_files_deletes_only_that_file(cx: &mut TestAppContext) {
+    let case = case(cx, &["File 0.pdf", "File 1.pdf"]);
+
+    remove(&case, cx, 0, "File 0.pdf");
+
+    assert!(!case.paths[0].exists(),
+            "a name with a space is saved under its sanitized name");
+    assert!(case.paths[1].exists());
+    let item = item(&case, cx);
     assert!(!item.files[0].downloaded);
     assert!(item.files[1].downloaded);
     assert_eq!(item.status, ItemStatus::Cloud);
+}
+
+#[gpui::test]
+fn a_name_that_climbs_out_of_the_folder_deletes_nothing_outside_it(cx: &mut TestAppContext) {
+    let case = case(cx, &["../keep.pdf", "File 1.pdf"]);
+    let outside = case.paths[0].parent()
+                               .unwrap()
+                               .parent()
+                               .unwrap()
+                               .join("keep.pdf");
+    std::fs::write(&outside, b"mine").unwrap();
+
+    remove(&case, cx, 0, "../keep.pdf");
+
+    assert!(outside.exists());
+    assert!(!case.paths[0].exists());
+}
+
+#[gpui::test]
+fn a_file_whose_name_changed_since_the_dialog_opened_is_left_alone(cx: &mut TestAppContext) {
+    let case = case(cx, &["File 0.pdf", "File 1.pdf"]);
+
+    remove(&case, cx, 0, "Another.pdf");
+
+    assert!(case.paths[0].exists());
+    assert!(item(&case, cx).files[0].downloaded);
+}
+
+#[gpui::test]
+fn the_files_collection_link_goes_with_it(cx: &mut TestAppContext) {
+    let case = case(cx, &["File 0.pdf", "File 1.pdf"]);
+    case.fixture.controller.update(cx, |ctrl, _| {
+                               ctrl.library.set_collections(vec![CollectionEntry { id: 7,
+                                                                                  name: Arc::from("Mine"),
+                                                                                  member_ids:
+                                                                                      Arc::from([ORDER_PRODUCT]),
+                                                                                  created_at: 0, }]);
+                           });
+    let links = collection_dir(&case.storage.root_path(), "Mine");
+    std::fs::create_dir_all(&links).unwrap();
+    let link = links.join(case.paths[0].file_name().unwrap());
+    std::os::unix::fs::symlink(&case.paths[0], &link).unwrap();
+
+    remove(&case, cx, 0, "File 0.pdf");
+
+    assert!(link.symlink_metadata().is_err());
+}
+
+#[gpui::test]
+fn removing_the_last_file_forgets_where_the_entry_was_kept(cx: &mut TestAppContext) {
+    let case = case(cx, &["File 0.pdf"]);
+    case.fixture.controller.update(cx, |ctrl, _| {
+                               ctrl.library.record_file_locations(&case.storage, "a");
+                           });
+    assert!(!case.fixture
+                 .controller
+                 .read_with(cx, |ctrl, _| ctrl.library.file_locations_by_item())
+                 .is_empty());
+
+    remove(&case, cx, 0, "File 0.pdf");
+
+    let locations = case.fixture
+                        .controller
+                        .read_with(cx, |ctrl, _| ctrl.library.file_locations_by_item());
+    assert!(locations.get("a").is_none_or(Vec::is_empty));
 }

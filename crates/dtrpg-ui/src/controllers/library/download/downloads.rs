@@ -1,6 +1,6 @@
 //! Download queue management and request entry points.
 
-use super::super::collection_links::{link_into_collection, root_of};
+use super::super::collection_links::{link_into_collection, root_of, unlink_from_collection};
 use super::super::*;
 
 impl LibraryController {
@@ -26,28 +26,58 @@ impl LibraryController {
         }
     }
 
-    /// Deletes file `file_index` of entry `id` from `entry_dir` and marks it
-    /// not downloaded, leaving the entry's other files alone. A file already
-    /// gone from disk is still marked, so the index matches what is there.
-    pub fn remove_file_download(&mut self, id: &str, file_index: usize, entry_dir: &Path,
-                                cx: &mut Context<Self>) {
-        let Some(name) = self.item_by_id(id)
-                             .and_then(|item| item.files.get(file_index).map(|f| f.name.clone()))
+    /// Finds the file of entry `id` with `file_id` and `file_name`, both
+    /// together so a catalog refresh cannot point a stale request at another
+    /// file. Returns its index, where the placement rules in `storage` put it
+    /// (under the name it was saved with) and the collections its entry is in.
+    pub fn locate_file(&self, id: &str, file_id: &str, file_name: &str, storage: &StorageConfig)
+                       -> Option<(usize, PathBuf, Vec<u64>)> {
+        let item = self.item_by_id(id)?;
+        let ix = item.files
+                     .iter()
+                     .position(|f| f.id.as_ref() == file_id && f.name.as_ref() == file_name)?;
+        let collection_ids = collection_ids_for_item(&item, &self.library.collections());
+        let path =
+            resolved_file_path_in_collections(storage, &item, &item.files[ix], &collection_ids);
+        Some((ix, path, collection_ids))
+    }
+
+    /// Deletes one downloaded file of entry `id` and marks it not downloaded,
+    /// leaving the entry's other files alone.
+    ///
+    /// The file is found by `file_id` and `file_name` together, so a catalog
+    /// refresh between the confirmation and this call cannot point it at
+    /// another file. It is deleted from where the placement rules in `storage`
+    /// put it, under the name it was saved with, and its collection links go
+    /// too. A file already gone from disk is still marked.
+    pub fn remove_file_download(&mut self, id: &str, file_id: &str, file_name: &str,
+                                storage: &StorageConfig, cx: &mut Context<Self>) {
+        let Some((file_ix, path, collection_ids)) =
+            self.locate_file(id, file_id, file_name, storage)
         else {
             return;
         };
-        if let Err(error) = std::fs::remove_file(entry_dir.join(name.as_ref()))
+        let collections = self.library.collections();
+        let root = root_of(&path).unwrap_or_else(|| storage.root_path());
+        for collection in collections.iter()
+                                     .filter(|c| collection_ids.contains(&c.id))
+        {
+            unlink_from_collection(&path, &root, &collection.name);
+        }
+        if let Err(error) = std::fs::remove_file(&path)
            && error.kind() != std::io::ErrorKind::NotFound
         {
             tracing::warn!(%error, "remove download: could not delete the file");
             return;
         }
-        if self.library.clear_file_download(id, file_index) {
+        if self.library.clear_file_download(id, file_ix) {
+            self.library.record_file_locations(storage, id);
+            self.count_pages(Some(Arc::from(id)), cx);
             self.refresh_root_title_counts();
             self.refresh_section_counts();
             self.invalidate_cache();
             self.file_info_cache
-                .retain(|(entry_id, row), _| entry_id.as_ref() != id || *row != file_index);
+                .retain(|(entry_id, row), _| entry_id.as_ref() != id || *row != file_ix);
             cx.emit(LibraryChanged);
         }
     }

@@ -14,7 +14,6 @@ use rust_i18n::t;
 
 use super::metadata_table::platform_reveal_label;
 use crate::controllers::library::LibraryController;
-use crate::util::file_presence::resolved_item_dir;
 use crate::util::item_opener::ItemOpener;
 use crate::util::reveal::reveal_in_file_manager;
 
@@ -51,20 +50,21 @@ pub(crate) fn file_actions(downloaded: bool) -> &'static [FileAction] {
     }
 }
 
-/// Everything an action on one file needs.
+/// Everything an action on one file needs. Where the file is on disk is not
+/// held here: it is worked out when an action runs, from the storage settings
+/// and collections as they are then.
 #[derive(Clone)]
 pub(crate) struct FileTarget {
     pub(crate) controller: Entity<LibraryController>,
     pub(crate) entry_id:   Arc<str>,
     pub(crate) title:      String,
     pub(crate) file_ix:    usize,
+    pub(crate) file_id:    String,
     pub(crate) file_name:  String,
-    pub(crate) entry_dir:  PathBuf,
 }
 
 impl FileTarget {
-    /// The target for file `file_ix` of `item`, which lives in the entry's
-    /// storage directory.
+    /// The target for file `file_ix` of `item`.
     pub(crate) fn new(controller: &Entity<LibraryController>, item: &LibraryItem,
                       file_ix: usize, file: &LibraryItemFile)
                       -> Self {
@@ -72,15 +72,22 @@ impl FileTarget {
                entry_id: Arc::clone(&item.id),
                title: item.title.to_string(),
                file_ix,
-               file_name: file.name.to_string(),
-               entry_dir: resolved_item_dir(&StorageConfig::load(), item) }
+               file_id: file.id.to_string(),
+               file_name: file.name.to_string() }
     }
 
-    fn path(&self) -> PathBuf {
-        self.entry_dir.join(&self.file_name)
+    /// Where the file is on disk now, as the download put it.
+    fn path(&self, cx: &App) -> Option<PathBuf> {
+        self.controller
+            .read(cx)
+            .locate_file(&self.entry_id,
+                         &self.file_id,
+                         &self.file_name,
+                         &StorageConfig::load())
+            .map(|(_, path, _)| path)
     }
 
-    /// Runs `action`; removal asks first, with the entry action's wording.
+    /// Runs `action`; removal asks first.
     pub(crate) fn run(&self, action: FileAction, window: &mut Window, cx: &mut App) {
         match action {
             FileAction::Download => {
@@ -91,28 +98,36 @@ impl FileTarget {
                                });
             }
             FileAction::Open => {
-                if let Err(error) = ItemOpener::open(&self.path()) {
+                if let Some(path) = self.path(cx)
+                   && let Err(error) = ItemOpener::open(&path)
+                {
                     tracing::warn!("open: {error:?}");
                 }
             }
-            FileAction::ShowInFileManager => reveal(&self.path()),
+            FileAction::ShowInFileManager => {
+                if let Some(path) = self.path(cx) {
+                    reveal(&path);
+                }
+            }
             FileAction::RemoveDownload => self.confirm_remove(window, cx),
         }
     }
 
+    /// Asks before deleting the file, saying that it is deleted from disk.
     fn confirm_remove(&self, window: &mut Window, cx: &mut App) {
         let target = self.clone();
         window.open_alert_dialog(cx, move |alert, _, _| {
                   let target = target.clone();
                   alert.confirm()
-                       .title(t!("catalog.remove_download_confirm_title",
-                                 title = target.file_name.clone()).to_string())
-                       .description(t!("catalog.remove_download_confirm_description").to_string())
+                       .title(t!("detail.file_remove_confirm_title",
+                                 name = target.file_name.clone()).to_string())
+                       .description(t!("detail.file_remove_confirm_description").to_string())
                        .on_ok(move |_, _window, cx| {
                            target.controller.update(cx, |ctrl, cx| {
                                                 ctrl.remove_file_download(&target.entry_id,
-                                                                          target.file_ix,
-                                                                          &target.entry_dir,
+                                                                          &target.file_id,
+                                                                          &target.file_name,
+                                                                          &StorageConfig::load(),
                                                                           cx)
                                             });
                            true

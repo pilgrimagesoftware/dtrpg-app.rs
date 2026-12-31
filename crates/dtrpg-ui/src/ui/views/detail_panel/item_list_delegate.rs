@@ -269,12 +269,7 @@ impl TableDelegate for ItemListDelegate {
         else {
             return menu;
         };
-        FileTarget { controller: self.controller.clone(),
-                     entry_id:   Arc::clone(&self.entry_id),
-                     title:      item.title.to_string(),
-                     file_ix:    row_ix,
-                     file_name:  file.name.to_string(),
-                     entry_dir:  self.entry_dir.clone(), }.menu(file.downloaded, menu)
+        FileTarget::new(&self.controller, &item, row_ix, file).menu(file.downloaded, menu)
     }
 
     fn render_th(&mut self, col_ix: usize, _window: &mut Window,
