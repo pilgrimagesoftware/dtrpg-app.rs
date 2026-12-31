@@ -78,9 +78,7 @@ pub fn show_library_window(cx: &mut App) {
                             LibraryRootView::attach(window, cx, session, None)
                         });
                         cx.activate(true);
-                        close_after(opened, cx, move |cx| {
-                            view.update(cx, |view, cx| view.close_settings_window(cx));
-                        })
+                        opened
                     });
 }
 
@@ -93,16 +91,6 @@ fn on_failure(opened: Opened, cx: &mut App, failed: impl FnOnce(&mut App) + 'sta
               cx.update(failed);
           }
           result
-      })
-}
-
-/// Closes the old window once the replacement is open. The other order quits
-/// the app when the old one is the only window on screen.
-fn close_after(opened: Opened, cx: &mut App, close: impl FnOnce(&mut App) + 'static) -> Opened {
-    cx.spawn(async move |cx| {
-          let window = opened.await?;
-          cx.update(close);
-          Ok(window)
       })
 }
 

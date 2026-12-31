@@ -40,10 +40,9 @@ impl LibraryRootView {
     pub(crate) fn show_settings(&mut self, cx: &mut Context<Self>) {
         let settings = self.settings.clone();
         let controller = self.controller.clone();
-        let extension_input = self.file_opener_extension_input.clone();
         self.settings_window.show(cx, move |cx| {
                                 settings.update(cx, |ctrl, cx| ctrl.open(cx));
-                                open_settings_window(settings, controller, extension_input, cx)
+                                open_settings_window(settings, controller, cx)
                             });
     }
 
@@ -67,14 +66,6 @@ impl LibraryRootView {
         self.settings
             .update(cx, |ctrl, cx| ctrl.request_email_focus_on_account_tab(cx));
         self.show_settings(cx);
-    }
-
-    /// Closes the settings window. Its file opener field reports to the view
-    /// that opened it, so it must not outlive that view.
-    pub(crate) fn close_settings_window(&mut self, cx: &mut Context<Self>) {
-        if self.settings_window.close(cx) {
-            self.settings.update(cx, |ctrl, cx| ctrl.close(cx));
-        }
     }
 
     /// The controller holding in-progress and recent operations.

@@ -86,7 +86,7 @@ impl Permits {
 
 /// A cover transport that hands out one permit per request, and fails the URLs
 /// it is told to.
-pub(super) struct ScriptedTransport {
+pub(crate) struct ScriptedTransport {
     permits:  Permits,
     failing:  HashSet<String>,
     requests: AtomicUsize,
@@ -94,7 +94,7 @@ pub(super) struct ScriptedTransport {
 
 impl ScriptedTransport {
     /// A transport that answers every request immediately.
-    pub(super) fn open() -> Arc<Self> {
+    pub(crate) fn open() -> Arc<Self> {
         Self::with(usize::MAX / 2, &[])
     }
 
@@ -365,9 +365,9 @@ pub(super) fn item_with_files(id: &str, order_product_id: u64, files: u32) -> Li
 }
 
 /// A real controller wired to the scripted fakes.
-pub(super) struct Fixture {
-    pub(super) controller: Entity<LibraryController>,
-    pub(super) activity:   Entity<ActivityController>,
+pub(crate) struct Fixture {
+    pub(crate) controller: Entity<LibraryController>,
+    pub(crate) activity:   Entity<ActivityController>,
     pub(super) transport:  Arc<ScriptedTransport>,
     pub(super) library:    Arc<ScriptedLibrary>,
     /// The directory the catalog cache is saved to.
@@ -391,7 +391,7 @@ impl Fixture {
 
 /// Builds a controller holding entries with covers for `ids`, fetching covers
 /// through `transport` and running at most `limit` jobs at once.
-pub(super) fn fixture(cx: &mut TestAppContext, transport: Arc<ScriptedTransport>, limit: usize,
+pub(crate) fn fixture(cx: &mut TestAppContext, transport: Arc<ScriptedTransport>, limit: usize,
                       ids: &[&str])
                       -> Fixture {
     let items = ids.iter().map(|id| item_with_cover(id)).collect();

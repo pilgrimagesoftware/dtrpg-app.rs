@@ -30,7 +30,7 @@ mod agent_requests;
 #[cfg(test)]
 mod startup;
 #[cfg(test)]
-mod support;
+pub(crate) mod support;
 #[cfg(test)]
 mod tags;
 #[cfg(test)]

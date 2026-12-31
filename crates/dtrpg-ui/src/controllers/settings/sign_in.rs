@@ -9,6 +9,12 @@ impl SettingsController {
         &self.email_draft
     }
 
+    /// The password typed so far.
+    #[must_use]
+    pub(crate) fn password_draft(&self) -> &str {
+        &self.password_draft
+    }
+
     /// Updates the email draft field and clears any prior sign-in error.
     pub fn set_email_draft(&mut self, value: String, cx: &mut Context<Self>) {
         self.email_draft = value;

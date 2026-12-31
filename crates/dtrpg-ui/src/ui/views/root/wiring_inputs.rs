@@ -35,10 +35,12 @@ pub(super) fn wire_settings_inputs(window: &mut gpui::Window, cx: &mut Context<L
       .detach();
     settings.update(cx, |ctrl, _cx| ctrl.set_email_input(email_input));
 
+    let password_initial = settings.read(cx).password_draft().to_owned();
     let password_input = cx.new(|cx| {
                                InputState::new(window, cx)
             .placeholder(t!("settings.password_placeholder").to_string())
             .masked(true)
+            .default_value(password_initial)
                            });
     let settings_for_password = settings.clone();
     cx.subscribe(&password_input,
@@ -81,10 +83,16 @@ pub(super) fn wire_settings_inputs(window: &mut gpui::Window, cx: &mut Context<L
                 ctrl.set_anthropic_key_input(anthropic_key_input)
             });
 
+    // Unsaved edits carry over when the library window is replaced.
+    let theme_text = settings.read(cx)
+                             .theme_editor_input()
+                             .map(|editor| editor.read(cx).value())
+                             .unwrap_or_default();
     let theme_editor_input = cx.new(|cx| {
                                    gpui_kit::component::input::EditorState::new(window, cx)
                                         .language("toml")
                                         .line_number(false)
+                                        .default_value(theme_text)
                                });
     settings.update(cx, |ctrl, _cx| {
                 ctrl.set_theme_editor_input(theme_editor_input)
@@ -226,13 +234,12 @@ pub(super) fn wire_settings_inputs(window: &mut gpui::Window, cx: &mut Context<L
 /// need to survive into [`LibraryRootView`]'s fields: search, bulk-selection,
 /// and the sidebar/dialog inline inputs.
 pub(super) struct MiscInputs {
-    pub(super) search_input:                Entity<InputState>,
-    pub(super) bulk_pattern_input:          Entity<InputState>,
-    pub(super) bulk_pattern_field:          Rc<Cell<SelectionField>>,
-    pub(super) collection_name_input:       Entity<InputState>,
-    pub(super) file_opener_extension_input: Entity<InputState>,
-    pub(super) publisher_search_input:      Entity<InputState>,
-    pub(super) collection_search_input:     Entity<InputState>,
+    pub(super) search_input:            Entity<InputState>,
+    pub(super) bulk_pattern_input:      Entity<InputState>,
+    pub(super) bulk_pattern_field:      Rc<Cell<SelectionField>>,
+    pub(super) collection_name_input:   Entity<InputState>,
+    pub(super) publisher_search_input:  Entity<InputState>,
+    pub(super) collection_search_input: Entity<InputState>,
 }
 
 pub(super) fn build_misc_inputs(window: &mut gpui::Window, cx: &mut Context<LibraryRootView>,
@@ -321,6 +328,9 @@ pub(super) fn build_misc_inputs(window: &mut gpui::Window, cx: &mut Context<Libr
     // (matches clicking elsewhere in most inline-add UIs — no
     // separate confirm step needed).
     let settings_for_ext = settings.clone();
+    settings.update(cx, |ctrl, _cx| {
+                ctrl.set_file_opener_input(file_opener_extension_input.clone())
+            });
     cx.subscribe(&file_opener_extension_input,
                  move |_this, input_entity, event: &InputEvent, cx| match event {
                      InputEvent::PressEnter { .. } => {
@@ -348,7 +358,6 @@ pub(super) fn build_misc_inputs(window: &mut gpui::Window, cx: &mut Context<Libr
                  bulk_pattern_input,
                  bulk_pattern_field,
                  collection_name_input,
-                 file_opener_extension_input,
                  publisher_search_input,
                  collection_search_input }
 }
