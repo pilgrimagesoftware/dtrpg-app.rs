@@ -44,14 +44,12 @@ dtrpg-ui = { path = "crates/dtrpg-ui" }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "io-util", "time"] }
 interprocess = { version = "2", features = ["tokio"] }
 uuid = { version = "1", features = ["v4"] }
-# gpui-kit forks zed-industries/zed's gpui under its own package family
-# (gpui-pre, gpui-pre-platform, gpui-pre-macros) — pinned to the exact
-# version gpui-kit 0.12.0 itself depends on, so our Context/Window/App/Global
-# types are the *same* types gpui-kit's widgets use, not merely
-# structurally similar ones. See docs/adr/0001-migrate-to-gpui-kit.md.
-gpui = { package = "gpui-pre", version = "=0.3.15" }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.15", features = ["font-kit", "wayland", "x11"] }
-gpui-kit = "=0.12.0"
+# gpui and gpui_platform are pinned to the exact versions gpui-kit 1.2.0
+# depends on, so our Context/Window/App/Global types are the *same* types
+# gpui-kit's widgets use. See docs/adr/0013-gpui-kit-1-2-and-postillion.md.
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11"] }
+gpui-kit = "=1.2.0"
 cocoa = "=0.27.0"
 cocoa-foundation = "=0.2.1"
 core-foundation = "=0.10.1"

@@ -1,7 +1,7 @@
 use dtrpg_core::data::library::LibraryItem;
 use gpui::{
     AnyElement, App, Entity, InteractiveElement, IntoElement, ObjectFit, ParentElement,
-    StatefulInteractiveElement, Styled, StyledImage, div, img, px,
+    StatefulInteractiveElement, Styled, StyledImage, TaskExt as _, div, img, px,
 };
 use gpui_kit::component::tooltip::Tooltip;
 use rust_i18n::t;
@@ -44,7 +44,7 @@ pub(super) fn render_clickable_cover(item: &LibraryItem, cover: AnyElement, widt
 /// has not been fetched yet.
 fn open_cover_viewer(item: &LibraryItem, controller: &Entity<LibraryController>, cx: &mut App) {
     controller.update(cx, |ctrl, cx| ctrl.ensure_detail_cover(&item.id, cx));
-    open_cover_viewer_window(item.clone(), controller.clone(), cx);
+    open_cover_viewer_window(item.clone(), controller.clone(), cx).detach_and_log_err(cx);
 }
 
 /// Renders the Cover tab: the cover as large as the inspector is wide.

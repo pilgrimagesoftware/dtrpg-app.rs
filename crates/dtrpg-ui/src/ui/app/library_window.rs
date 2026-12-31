@@ -3,9 +3,10 @@
 use gpui::*;
 use gpui_kit::component::Root;
 use rust_i18n::t;
-use tracing::debug;
+use tracing::{debug, error};
 
 use super::window_bounds::restore_library_window_bounds;
+use super::window_slot::{Opened, WindowSlot, rooted};
 use super::{CollectionsServiceFactory, ServiceFactory, save_library_window_bounds};
 use crate::ui::views::root::LibraryRootView;
 
@@ -24,22 +25,41 @@ pub(super) struct LibraryWindowHandle {
 
 impl Global for LibraryWindowHandle {}
 
+/// The library window's place, which also covers one still opening.
+#[derive(Default)]
+struct LibrarySlot(WindowSlot);
+
+impl Global for LibrarySlot {}
+
+fn library_slot(cx: &mut App) -> WindowSlot {
+    cx.default_global::<LibrarySlot>().0.clone()
+}
+
 /// Opens the library window in the unauthenticated state.
 ///
 /// The window opens immediately. If `startup_api_key` is `Some`, the root view
 /// kicks off a background re-authentication and transitions to authenticated on
 /// success.
 ///
+/// Quits the app if the window cannot be opened, rather than leaving a process
+/// with no window.
+///
 /// # Panics
 ///
-/// Panics if the window cannot be opened or if `ServiceFactory` has not been
-/// set.
+/// Panics if `ServiceFactory` has not been set.
 pub fn open_library_window(startup_api_key: Option<String>, cx: &mut App) {
     let service = (cx.global::<ServiceFactory>().0)(None);
     let collections_service = (cx.global::<CollectionsServiceFactory>().0)(None);
-    create_window(cx, move |window, cx| {
-        LibraryRootView::new(window, cx, service, collections_service, startup_api_key)
-    });
+    library_slot(cx).show(cx, move |cx| {
+                        let opened = create_window(cx, move |window, cx| {
+                            LibraryRootView::new(window,
+                                                 cx,
+                                                 service,
+                                                 collections_service,
+                                                 startup_api_key)
+                        });
+                        on_failure(opened, cx, |cx| cx.quit())
+                    });
 }
 
 /// Brings the library window to the front, or opens it again if it was closed.
@@ -47,58 +67,52 @@ pub fn open_library_window(startup_api_key: Option<String>, cx: &mut App) {
 /// A reopened window shows the same controllers, so downloads and the loaded
 /// catalog carry over.
 pub fn show_library_window(cx: &mut App) {
-    let current = |cx: &App| cx.try_global::<LibraryWindowHandle>().map(|h| h.window);
-    focus_or_open(current, cx, |cx| {
-        let Some(view) = cx.try_global::<LibraryWindowHandle>()
-                           .map(|handle| handle.view.clone())
-        else {
-            return;
-        };
-        let session = view.read(cx).session();
-        open_then_close(cx,
-                        move |cx| {
-                            create_window(cx, move |window, cx| {
-                                LibraryRootView::attach(window, cx, session, None)
-                            });
-                        },
-                        move |cx| view.update(cx, |view, cx| view.close_settings_window(cx)));
-        cx.activate(true);
-    });
+    let Some(view) = cx.try_global::<LibraryWindowHandle>()
+                       .map(|handle| handle.view.clone())
+    else {
+        return;
+    };
+    library_slot(cx).show(cx, move |cx| {
+                        let session = view.read(cx).session();
+                        let opened = create_window(cx, move |window, cx| {
+                            LibraryRootView::attach(window, cx, session, None)
+                        });
+                        cx.activate(true);
+                        close_after(opened, cx, move |cx| {
+                            view.update(cx, |view, cx| view.close_settings_window(cx));
+                        })
+                    });
 }
 
-/// Opens the replacement window before closing the old one. The other order
-/// quits the app when the old one is the only window on screen.
-fn open_then_close(cx: &mut App, open: impl FnOnce(&mut App), close: impl FnOnce(&mut App)) {
-    open(cx);
-    close(cx);
-}
-
-/// Activates the window `current` returns if it is still open, and otherwise
-/// calls `open`.
-///
-/// Takes effect after the current update: the request can come from the window
-/// itself, which cannot be updated while it is dispatching. `current` runs then
-/// too, so that two requests in one update open one window.
-pub(super) fn focus_or_open(current: impl FnOnce(&App) -> Option<WindowHandle<Root>> + 'static,
-                            cx: &mut App, open: impl FnOnce(&mut App) + 'static) {
-    cx.defer(move |cx| {
-          if let Some(window) = current(cx)
-             && window.update(cx, |_, window, _| window.activate_window())
-                      .is_ok()
-          {
-              return;
+/// Runs `failed` if the window does not open.
+fn on_failure(opened: Opened, cx: &mut App, failed: impl FnOnce(&mut App) + 'static) -> Opened {
+    cx.spawn(async move |cx| {
+          let result = opened.await;
+          if let Err(e) = &result {
+              error!("startup window did not open: {e:#}");
+              cx.update(failed);
           }
-          open(cx);
-      });
+          result
+      })
 }
 
-#[allow(clippy::expect_used)]
+/// Closes the old window once the replacement is open. The other order quits
+/// the app when the old one is the only window on screen.
+fn close_after(opened: Opened, cx: &mut App, close: impl FnOnce(&mut App) + 'static) -> Opened {
+    cx.spawn(async move |cx| {
+          let window = opened.await?;
+          cx.update(close);
+          Ok(window)
+      })
+}
+
 fn create_window(cx: &mut App,
                  build: impl FnOnce(&mut Window, &mut Context<LibraryRootView>) -> LibraryRootView
-                 + 'static) {
+                 + 'static)
+                 -> Opened {
     let window_bounds = restore_library_window_bounds(cx);
     debug!(?window_bounds, "opening library window");
-    let (window, view) = gpui_kit::open_window(
+    let opened = gpui_kit::open_window(
         WindowOptions {
             titlebar: Some(TitlebarOptions {
                 title: Some(t!("sidebar.app_name").to_string().into()),
@@ -128,17 +142,12 @@ fn create_window(cx: &mut App,
             });
             cx.new(|cx| build(window, cx))
         },
-    )
-    .expect("failed to open library window");
-    // `gpui_kit::open_window` wraps `view` in a `Root` internally (see
-    // `ui/views/root_view.rs`'s `Render` impl: `Root` composes the
-    // dialog/sheet/notification layers on top of our view automatically),
-    // so the window's actual root entity type is `Root`, not
-    // `LibraryRootView` — downcast to recover a typed handle for
-    // `AddCollection`'s dialog-opening path below.
-    let window = window.downcast::<Root>()
-                       .expect("open_window's root entity is always Root");
-    cx.set_global(LibraryWindowHandle { view, window });
+    );
+    // `Root` composes the dialog, sheet and notification layers over our view,
+    // so it is the window's root entity type.
+    rooted(opened, cx, |window, view, cx| {
+        cx.set_global(LibraryWindowHandle { view, window });
+    })
 }
 
 #[cfg(test)]

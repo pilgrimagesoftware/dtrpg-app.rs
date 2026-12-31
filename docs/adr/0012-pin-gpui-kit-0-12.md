@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [ADR 0013](0013-gpui-kit-1-2-and-postillion.md)
 
 ## Context
 
