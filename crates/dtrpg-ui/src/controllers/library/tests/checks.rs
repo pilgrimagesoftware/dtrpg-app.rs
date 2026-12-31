@@ -140,3 +140,42 @@ mod item_activity_tests {
         assert_eq!(map.get("untouched"), None);
     }
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod verification_count_tests {
+    use std::sync::Arc;
+
+    use gpui::TestAppContext;
+
+    use super::super::support::{
+        ScriptedLibrary, ScriptedTransport, fixture_with, item_with_files, wait_for,
+    };
+    use crate::util::file_presence::{ItemVerification, PresenceChange};
+
+    #[gpui::test]
+    fn a_file_found_on_disk_has_its_pages_counted_in_the_same_run(cx: &mut TestAppContext) {
+        let item = item_with_files("page-count-557", 1, 1);
+        let (id, name) = (Arc::clone(&item.id), Arc::clone(&item.files[0].name));
+        let fixture = fixture_with(cx,
+                                   ScriptedTransport::open(),
+                                   ScriptedLibrary::open(),
+                                   1,
+                                   vec![item]);
+        let found = ItemVerification { item_id: Arc::clone(&id),
+                                       changes: vec![PresenceChange { file_name: name,
+                                                                      present:   true,
+                                                                      offloaded: false, }], };
+
+        fixture.controller.update(cx, |ctrl, cx| {
+                              ctrl.apply_verifications(&[found], cx);
+                          });
+
+        // The file is not really there, so the count recorded is 0.
+        wait_for(cx, |cx| {
+            fixture.controller.read_with(cx, |ctrl, _| {
+                                  ctrl.index().file_pages_of(&id).unwrap().is_some()
+                              })
+        });
+    }
+}

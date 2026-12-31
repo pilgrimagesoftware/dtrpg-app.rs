@@ -299,7 +299,7 @@ impl LibraryController {
 
               this.update(async_cx, |ctrl, cx| {
                       ctrl.library.end_verifying(&ids);
-                      ctrl.apply_verifications(&verifications);
+                      ctrl.apply_verifications(&verifications, cx);
                       cx.emit(LibraryChanged);
                   })
                   .ok();

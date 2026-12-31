@@ -441,7 +441,7 @@ pub(super) fn fixture_with(cx: &mut TestAppContext, transport: Arc<ScriptedTrans
               transport,
               library,
               cache: cache_path,
-              _dirs: vec![covers, cache] }
+              _dirs: vec![covers, app_dir, cache] }
 }
 
 /// Lets the event loop run until `done` holds. Work runs on other threads, so
