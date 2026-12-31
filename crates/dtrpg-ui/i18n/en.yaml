@@ -295,6 +295,7 @@ detail:
   item_download_button: "Download this item"
   file_remove_confirm_title: "Delete \"%{name}\" from disk?"
   file_remove_confirm_description: "The file is deleted from disk, not just marked as removed. You can download it again later."
+  file_remove_root_unavailable: "Could not remove \"%{name}\": the storage location %{path} is not available. Connect the drive and try again."
   item_prompt_select: "Select an item from the list to view its details"
   item_count_badge_tooltip: "%{count} items in this entry"
   other_details_heading: "Other details"

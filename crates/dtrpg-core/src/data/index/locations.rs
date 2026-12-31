@@ -90,6 +90,26 @@ impl LibraryIndex {
         Ok(set(&mut self.conn, item_id, locations)?)
     }
 
+    /// Records where one file of `item_id` is kept, leaving the rest of the
+    /// entry's records as they are.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IndexError::Sqlite`] if the write fails.
+    pub fn set_file_location(&mut self, item_id: &str, file_name: &str, location: &str)
+                             -> Result<(), IndexError> {
+        let transaction = self.conn.transaction()?;
+        transaction.execute("DELETE FROM file_locations WHERE item_id = ?1 AND file_name = ?2",
+                            params![item_id, file_name])?;
+        transaction.execute(
+                            "INSERT INTO file_locations (item_id, file_name, location)
+             VALUES (?1, ?2, ?3)",
+                            params![item_id, file_name, location],
+        )?;
+        transaction.commit()?;
+        Ok(())
+    }
+
     /// Forgets where `item_id`'s files are kept, and their page counts, for
     /// when they are removed.
     ///

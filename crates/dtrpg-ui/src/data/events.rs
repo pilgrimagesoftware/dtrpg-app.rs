@@ -132,6 +132,19 @@ pub struct CollectionCreateFailed {
 
 impl EventEmitter<CollectionCreateFailed> for LibraryController {}
 
+// ── FileRemoveFailed
+// ──────────────────────────────────────────────────
+
+/// Emitted by `LibraryController` when a downloaded file cannot be removed.
+///
+/// The receiver should push an error `Notification` to the window.
+pub struct FileRemoveFailed {
+    /// Human-readable error message.
+    pub message: String,
+}
+
+impl EventEmitter<FileRemoveFailed> for LibraryController {}
+
 // ── CollectionMemberAddFailed
 // ─────────────────────────────────────────
 
