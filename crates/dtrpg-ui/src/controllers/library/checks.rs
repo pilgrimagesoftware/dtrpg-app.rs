@@ -33,7 +33,7 @@ impl LibraryController {
               this.update(async_cx, |ctrl, cx| {
                       ctrl.library.end_verifying([&id]);
                       if let Some(verification) = verification {
-                          ctrl.apply_verifications(&[verification]);
+                          ctrl.apply_verifications(&[verification], cx);
                       }
                       cx.emit(LibraryChanged);
                   })
@@ -50,11 +50,16 @@ impl LibraryController {
     /// the disk. Applying that, rather than swapping in the checked copy of
     /// the entry, leaves everything else about the live entry as it is now,
     /// so a download that completed after the check started is not undone.
-    pub(super) fn apply_verifications(&mut self, verifications: &[ItemVerification]) -> bool {
+    pub(super) fn apply_verifications(&mut self, verifications: &[ItemVerification],
+                                      cx: &mut Context<Self>)
+                                      -> bool {
         let changed = self.library.apply_presence_verifications(verifications);
         if changed {
             self.refresh_section_counts();
             self.invalidate_cache();
+            // The load-time count has usually run already, and would not see a
+            // file only now found on disk until the next launch.
+            self.count_pages(None, cx);
         }
         changed
     }
