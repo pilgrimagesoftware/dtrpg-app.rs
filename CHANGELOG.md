@@ -1,4 +1,28 @@
 
+## 1.4.0 - 2027-01-01
+
+### Added
+- Report issues through Postillion
+- Restore the report type chooser
+- Add per-file actions to the inspector file list
+
+
+### Fixed
+- Address review of the window slot changes
+- Keep Settings open when the library window is reopened
+- Carry typed Settings fields over to the reopened library's inputs
+- Drop labels from reports and keep response bodies out of logs
+- Drop the report window slot left by the rebase
+- Count pages of files the disk check finds
+- Keep the filters column in a fixed order
+- Delete a file from where its download put it
+- Remove a file from the location recorded at download
+- Build the collection-link removal test on unix only
+- Keep file location records when downloading and removing
+- Record the location a download was saved to
+
+
+
 ## 1.3.0 - 2026-12-30
 
 ### Added
