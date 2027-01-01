@@ -39,6 +39,14 @@ pub(super) fn clear(conn: &Connection, item_id: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// Forgets the page count of one file of `item_id`.
+pub(super) fn clear_file(conn: &Connection, item_id: &str, file_name: &str)
+                         -> rusqlite::Result<()> {
+    conn.execute("DELETE FROM file_pages WHERE item_id = ?1 AND file_name = ?2",
+                 params![item_id, file_name])?;
+    Ok(())
+}
+
 /// The pages in each item's downloaded files, by item id. Items with no
 /// recorded file are left out.
 #[track_caller]

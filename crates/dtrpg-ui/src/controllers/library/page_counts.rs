@@ -5,9 +5,10 @@ use super::*;
 
 impl LibraryController {
     /// Counts the pages of `downloaded`, the item just downloaded, or if `None`
-    /// (at load) of every item still uncounted, so unreadable PDFs are retried
-    /// once per load. Runs on a background thread, as reading a PDF would stall
-    /// a frame, then redraws if the total may have changed.
+    /// (at load, and after a disk check changes anything) of every item still
+    /// uncounted, so unreadable PDFs are retried then. Runs on a background
+    /// thread, as reading a PDF would stall a frame, then redraws if the
+    /// total may have changed.
     pub(super) fn count_pages(&self, downloaded: Option<Arc<str>>, cx: &mut Context<Self>) {
         let library = Arc::clone(&self.library);
         cx.spawn(async move |this, cx| {

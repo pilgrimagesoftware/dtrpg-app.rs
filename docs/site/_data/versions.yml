@@ -14,6 +14,7 @@ versions:
       - settings
       - themes
       - activity
+      - reporting
     nav:
       - title: Overview
         path: ""
@@ -35,3 +36,5 @@ versions:
         path: themes/
       - title: Activity and alerts
         path: activity/
+      - title: Reporting a problem
+        path: reporting/

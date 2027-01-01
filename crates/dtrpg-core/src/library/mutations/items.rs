@@ -111,6 +111,28 @@ impl Library {
         true
     }
 
+    /// Clears the downloaded flags of file `file_index` of entry `item_id`,
+    /// derives the entry's status again and writes it to the index. Returns
+    /// whether the file was downloaded.
+    pub fn clear_file_download(&self, item_id: &str, file_index: usize) -> bool {
+        let Some(mut item) = self.item_by_id(item_id)
+        else {
+            return false;
+        };
+        let Some(file) = item.files.get_mut(file_index)
+        else {
+            return false;
+        };
+        if !file.downloaded {
+            return false;
+        }
+        file.downloaded = false;
+        file.offloaded = false;
+        item.recompute_status();
+        self.persist_item(&item, "file download status");
+        true
+    }
+
     /// Removes every entry from the catalog index.
     pub fn clear_catalog(&self) {
         let mut guard = self.index.lock().unwrap_or_else(PoisonError::into_inner);

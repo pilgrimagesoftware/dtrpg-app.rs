@@ -7,11 +7,13 @@ use gpui::{
 };
 use gpui_kit::component::Sizable;
 use gpui_kit::component::Size;
+use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::table::{Column, TableDelegate, TableState};
 use gpui_kit::component::tooltip::Tooltip;
 use rust_i18n::t;
 
+use super::file_actions::FileTarget;
 use crate::controllers::library::LibraryController;
 use crate::data::theme::LibriTheme;
 
@@ -254,6 +256,20 @@ impl TableDelegate for ItemListDelegate {
             }
             _ => div().into_any_element(),
         }
+    }
+
+    fn context_menu(&mut self, row_ix: usize, menu: PopupMenu, _window: &mut Window,
+                    cx: &mut Context<TableState<Self>>)
+                    -> PopupMenu {
+        let Some(item) = self.controller.read(cx).item_by_id(&self.entry_id)
+        else {
+            return menu;
+        };
+        let Some(file) = item.files.get(row_ix)
+        else {
+            return menu;
+        };
+        FileTarget::new(&self.controller, &item, row_ix, file).menu(file.downloaded, menu)
     }
 
     fn render_th(&mut self, col_ix: usize, _window: &mut Window,

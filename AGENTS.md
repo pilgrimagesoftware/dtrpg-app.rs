@@ -9,17 +9,10 @@ This is the repository for the DriveThruRPG frontend application implemented in 
 ## Frameworks
 
 The UI is implemented using `gpui-kit` (https://github.com/longbridge/gpui-kit),
-Longbridge's actively maintained successor to `gpui-component`. `gpui-kit`
-forks zed-industries/zed's `gpui` under its own package family, published to
-crates.io as `gpui-pre`/`gpui-pre-platform`/etc. — this app's own
-`gpui`/`gpui_platform` workspace dependencies are pinned to that same fork
-(not zed's original), so this codebase's `Context`/`Window`/`App`/`Global`
-types are gpui-kit's own types, not a separate compatible set. See
-`docs/adr/0001-migrate-to-gpui-kit.md` for why: an incremental,
-coexistence-based migration was attempted first and found to be impossible
-— gpui-kit's widget layer is foreign to zed's original `gpui` at the type
-level (the orphan rule blocks any bridge), so the whole app moved to
-gpui-kit's fork in one change, not file-by-file.
+Longbridge's actively maintained successor to `gpui-component`. The workspace's `gpui` and `gpui_platform` dependencies are pinned to the exact releases `gpui-kit`
+depends on, so this codebase's `Context`/`Window`/`App`/`Global` types are the ones gpui-kit's widgets
+use. Bump them together. See `docs/adr/0013-gpui-kit-1-2-and-postillion.md`, and
+`docs/adr/0001-migrate-to-gpui-kit.md` for why the app uses gpui-kit at all.
 
 ## UI Policy
 

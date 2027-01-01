@@ -2,11 +2,10 @@
 
 use dtrpg_core::data::library::LibraryItem;
 use gpui::{
-    App, AppContext as _, Entity, Pixels, Size, TitlebarOptions, WindowBounds, WindowHandle,
-    WindowOptions, px,
+    App, AppContext as _, Entity, Pixels, Size, TitlebarOptions, WindowBounds, WindowOptions, px,
 };
-use gpui_kit::component::Root;
 
+use super::window_slot::{Opened, rooted};
 use crate::controllers::library::LibraryController;
 use crate::ui::views::cover_viewer::CoverViewerView;
 
@@ -18,18 +17,13 @@ const MIN_SIZE: Size<Pixels> = Size { width:  px(240.),
 ///
 /// The window follows `controller`, so the full-size image appears as soon as
 /// it has been fetched.
-///
-/// # Panics
-///
-/// Panics if the window cannot be opened.
-#[allow(clippy::expect_used)]
 pub fn open_cover_viewer_window(item: LibraryItem, controller: Entity<LibraryController>,
                                 cx: &mut App)
-                                -> WindowHandle<Root> {
+                                -> Opened {
     let window_size = Size { width:  px(640.),
                              height: px(900.), };
     let title = item.title.to_string();
-    let (window, _view) =
+    let opened =
         gpui_kit::open_window(WindowOptions { titlebar:
                                                   Some(TitlebarOptions { title:
                                                                              Some(title.into()),
@@ -43,10 +37,6 @@ pub fn open_cover_viewer_window(item: LibraryItem, controller: Entity<LibraryCon
                               cx,
                               move |window, cx| {
                                   cx.new(|cx| CoverViewerView::new(item, controller, window, cx))
-                              }).expect("failed to open cover viewer window");
-    // See `open_library_window`'s matching comment: `gpui_kit::open_window`
-    // wraps the view in a `Root`, so the window's root entity type is always
-    // `Root`.
-    window.downcast::<Root>()
-          .expect("open_window's root entity is always Root")
+                              });
+    rooted(opened, cx, |_, _, _| {})
 }

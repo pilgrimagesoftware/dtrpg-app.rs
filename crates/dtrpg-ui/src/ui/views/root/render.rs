@@ -255,7 +255,6 @@ pub(super) fn render_root_view(view: &mut LibraryRootView, window: &mut gpui::Wi
     let this_entity_for_smart = this_entity.clone();
     let this_entity_for_activity = this_entity.clone();
     let this_entity_for_alert_history = this_entity.clone();
-    let this_entity_for_report_bug = this_entity.clone();
     let controller_for_reload = view.controller.clone();
     let controller_for_refresh_thumbnails = view.controller.clone();
     let controller_for_check_availability = view.controller.clone();
@@ -287,9 +286,6 @@ pub(super) fn render_root_view(view: &mut LibraryRootView, window: &mut gpui::Wi
          })
          .on_action(move |_: &About, _, cx| {
              this_entity_for_about.update(cx, |view, cx| view.show_about(cx));
-         })
-         .on_action(move |_: &ReportFeatureBug, _, cx| {
-             this_entity_for_report_bug.update(cx, |view, cx| view.show_report_feature_bug(cx));
          })
          .on_action(move |_: &ReloadCatalog, _, cx| {
              controller_for_reload.update(cx, |ctrl, cx| ctrl.reload_library(cx));

@@ -90,6 +90,26 @@ impl LibraryIndex {
         Ok(set(&mut self.conn, item_id, locations)?)
     }
 
+    /// Records where one file of `item_id` is kept, leaving the rest of the
+    /// entry's records as they are.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IndexError::Sqlite`] if the write fails.
+    pub fn set_file_location(&mut self, item_id: &str, file_name: &str, location: &str)
+                             -> Result<(), IndexError> {
+        let transaction = self.conn.transaction()?;
+        transaction.execute("DELETE FROM file_locations WHERE item_id = ?1 AND file_name = ?2",
+                            params![item_id, file_name])?;
+        transaction.execute(
+                            "INSERT INTO file_locations (item_id, file_name, location)
+             VALUES (?1, ?2, ?3)",
+                            params![item_id, file_name, location],
+        )?;
+        transaction.commit()?;
+        Ok(())
+    }
+
     /// Forgets where `item_id`'s files are kept, and their page counts, for
     /// when they are removed.
     ///
@@ -99,6 +119,37 @@ impl LibraryIndex {
     pub fn clear_file_locations(&self, item_id: &str) -> Result<(), IndexError> {
         super::pages::clear(&self.conn, item_id)?;
         Ok(clear(&self.conn, item_id)?)
+    }
+
+    /// The name of the storage location `file_name` of `item_id` was put in,
+    /// if it is recorded.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IndexError::Sqlite`] if the query fails.
+    pub fn file_location_of(&self, item_id: &str, file_name: &str)
+                            -> Result<Option<String>, IndexError> {
+        use rusqlite::OptionalExtension;
+        Ok(self.conn
+               .query_row("SELECT location FROM file_locations
+                           WHERE item_id = ?1 AND file_name = ?2",
+                          params![item_id, file_name],
+                          |row| row.get(0))
+               .optional()?)
+    }
+
+    /// Forgets the location and page count of one file of `item_id`, leaving
+    /// the rest of the entry's records as they are.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IndexError::Sqlite`] if the write fails.
+    pub fn forget_file(&self, item_id: &str, file_name: &str) -> Result<(), IndexError> {
+        super::pages::clear_file(&self.conn, item_id, file_name)?;
+        self.conn
+            .execute("DELETE FROM file_locations WHERE item_id = ?1 AND file_name = ?2",
+                     params![item_id, file_name])?;
+        Ok(())
     }
 
     /// The names of the storage locations each item has files in, by item id.

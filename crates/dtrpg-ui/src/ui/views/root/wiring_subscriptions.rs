@@ -50,6 +50,13 @@ pub(super) fn wire_controller_subscriptions(window: &mut gpui::Window,
 
     cx.subscribe_in(controller,
                     window,
+                    |_this, _ctrl, event: &FileRemoveFailed, window, cx| {
+                        window.push_notification(error_notification(event.message.clone()), cx);
+                    })
+      .detach();
+
+    cx.subscribe_in(controller,
+                    window,
                     |_this, _ctrl, event: &CollectionMemberAlreadyPresent, window, cx| {
                         window.push_notification(warning_notification(event.message.clone()), cx);
                     })

@@ -28,10 +28,8 @@ use dtrpg_core::{
 };
 use gpui::{
     AnyElement, AppContext, ClipboardItem, Context, Entity, FocusHandle, Focusable,
-    InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Render, Styled,
-    WindowHandle, div, px,
+    InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Render, Styled, div, px,
 };
-use gpui_kit::component::Root;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::dialog::{
@@ -49,13 +47,13 @@ use self::panel_widths::{restored_inspector_width, restored_sidebar_width, save_
 use self::wiring_subscriptions::RootViewEntities;
 use crate::ui::actions::{
     About, AddCollection, CheckItemAvailability, FocusSearch, NewSmartCollection,
-    RefreshThumbnails, ReloadCatalog, ReportFeatureBug, ShowActivity, ShowAlertHistory,
-    ShowSettings, SortAscending, SortByDateAdded, SortByPages, SortByPublisher, SortByTitle,
-    SortDescending, ToggleGroupByPublisher, ToggleGroupByTag, ViewAsGrid, ViewAsList, ViewAsThumbs,
+    RefreshThumbnails, ReloadCatalog, ShowActivity, ShowAlertHistory, ShowSettings, SortAscending,
+    SortByDateAdded, SortByPages, SortByPublisher, SortByTitle, SortDescending,
+    ToggleGroupByPublisher, ToggleGroupByTag, ViewAsGrid, ViewAsList, ViewAsThumbs,
 };
 use crate::ui::app::{
     CollectionsServiceFactory, LoginServiceFactory, MenuBarHandle, ServiceFactory, ViewMenuState,
-    install_menus, open_about_window, open_inspector_window, open_settings_window,
+    WindowSlot, install_menus, open_about_window, open_inspector_window, open_settings_window,
     save_library_window_bounds_soon,
 };
 use crate::ui::views::dialog::smart_collection::editor::open_smart_collection_editor;
@@ -70,7 +68,6 @@ use crate::ui::views::{
     title_bar::render_title_bar,
     toolbar::render_toolbar,
 };
-use crate::ui::windows::report_feature_bug::open_report_feature_bug_window;
 use crate::util::debounce::{Debounce, SAVE_DELAY};
 use crate::view_models::smart_collection_editor::SmartCollectionDraft;
 use crate::{
@@ -85,11 +82,11 @@ use crate::{
         events::{
             ActivityChanged, AgentAccessChanged, AuthStateChanged, CacheCleared,
             CollectionCreateFailed, CollectionMemberAddFailed, CollectionMemberAlreadyPresent,
-            CollectionMemberRemoveFailed, DownloadComplete, DownloadError, InspectorCloseRequested,
-            InspectorPopOutRequested, InspectorShowRequested, LibraryChanged, LogoutRequested,
-            LowDiskSpaceWarning, PlacementRulesChanged, SettingsChanged, SignInSucceeded,
-            StartupAuthBegun, StartupAuthFailed, ThumbnailRefreshCompleted, ThumbnailRefreshNoOp,
-            ThumbnailRefreshStarted,
+            CollectionMemberRemoveFailed, DownloadComplete, DownloadError, FileRemoveFailed,
+            InspectorCloseRequested, InspectorPopOutRequested, InspectorShowRequested,
+            LibraryChanged, LogoutRequested, LowDiskSpaceWarning, PlacementRulesChanged,
+            SettingsChanged, SignInSucceeded, StartupAuthBegun, StartupAuthFailed,
+            ThumbnailRefreshCompleted, ThumbnailRefreshNoOp, ThumbnailRefreshStarted,
         },
         theme::LibriTheme,
     },
@@ -129,71 +126,58 @@ fn warning_notification(message: impl Into<String>) -> Notification {
 
 /// Top-level GPUI view for the Libri library window.
 pub struct LibraryRootView {
-    controller:                  Entity<LibraryController>,
-    settings:                    Entity<SettingsController>,
-    activity:                    Entity<ActivityController>,
-    auth_state:                  Entity<AuthStateController>,
+    controller:                 Entity<LibraryController>,
+    settings:                   Entity<SettingsController>,
+    activity:                   Entity<ActivityController>,
+    auth_state:                 Entity<AuthStateController>,
     /// State of the inspector pane docked beside the catalog, and where its
     /// requests (pop out, close, show an item) are heard. The pane is shown
     /// while an item is selected.
-    inspector:                   Entity<InspectorController>,
+    inspector:                  Entity<InspectorController>,
     /// Restored or default inspector pane initial width.
-    inspector_width:             f32,
+    inspector_width:            f32,
     /// Whether the filters column beside the catalog is shown. Session-only.
-    filters_open:                bool,
+    filters_open:               bool,
     /// The filters column and the catalog beside it, which redraw by
     /// themselves while the divider between them is dragged.
-    filters_pane:                Entity<FiltersPaneView>,
+    filters_pane:               Entity<FiltersPaneView>,
     /// Resizable state for the two-column main layout (sidebar / catalog).
-    resize_state:                Entity<ResizableState>,
+    resize_state:               Entity<ResizableState>,
     /// Restored or default sidebar panel initial width.
-    sidebar_width:               f32,
+    sidebar_width:              f32,
     /// Waits for a drag or a window resize to stop before saving sizes.
-    save_debounce:               Debounce,
+    save_debounce:              Debounce,
     /// Waits for a window move or resize to stop before saving its bounds.
-    bounds_debounce:             Debounce,
+    bounds_debounce:            Debounce,
     /// Default focus handle for the root div, ensuring menu-triggered actions
     /// always have a dispatch path even before any child element grabs focus.
-    root_focus:                  FocusHandle,
-    /// Handle to the currently-open settings window, if any. Used by the
-    /// `ShowSettings` action to bring an already-open window to front instead
-    /// of opening a duplicate; `None` when no settings window is open.
-    settings_window:             Option<WindowHandle<Root>>,
-    /// Handle to the currently-open "Report a Feature/Bug" window, if any.
-    /// Used by the `ReportFeatureBug` action to bring an already-open window
-    /// to front instead of opening a duplicate; `None` when no report window
-    /// is open.
-    report_feature_bug_window:   Option<WindowHandle<Root>>,
-    /// Handle to the currently-open About window, if any. Used by the
-    /// `About` action to bring an already-open window to front instead of
-    /// opening a duplicate; `None` when no About window is open.
-    about_window:                Option<WindowHandle<Root>>,
-    /// Handles to the open popped-out inspector windows, by item id. Used to
-    /// bring an item's existing window to front instead of opening a second
+    root_focus:                 FocusHandle,
+    /// The settings window. `ShowSettings` brings an open or opening one
+    /// forward instead of opening another.
+    settings_window:            WindowSlot,
+    /// The About window, shown once like the settings window.
+    about_window:               WindowSlot,
+    /// The popped-out inspector windows, by item id, so an item has at most
     /// one.
-    inspector_windows:           HashMap<Arc<str>, WindowHandle<Root>>,
+    inspector_windows:          HashMap<Arc<str>, WindowSlot>,
     /// Popped-out inspectors remembered from the last session whose item has
     /// not reached the catalog yet. Each reopens as soon as its item
     /// arrives.
-    pending_inspector_restores:  Vec<InspectorWindowPref>,
+    pending_inspector_restores: Vec<InspectorWindowPref>,
     /// Editable search input wired to the library controller's search query.
-    search_input:                Entity<InputState>,
+    search_input:               Entity<InputState>,
     /// Draft name input for the "Create Collection" dialog.
-    collection_name_input:       Entity<InputState>,
+    collection_name_input:      Entity<InputState>,
     /// Inline search input for the sidebar's Publishers section.
-    publisher_search_input:      Entity<InputState>,
+    publisher_search_input:     Entity<InputState>,
     /// Inline search input for the sidebar's Collections section.
-    collection_search_input:     Entity<InputState>,
-    /// Draft extension input for the in-progress "add file opener" row in the
-    /// File Openers settings list (inline, not a modal — see the subscription
-    /// wired up in `new()` for the Enter/Blur commit behavior).
-    file_opener_extension_input: Entity<InputState>,
+    collection_search_input:    Entity<InputState>,
     /// Pattern text input for the bulk-selection bar's "Select Matches"
     /// control.
-    bulk_pattern_input:          Entity<InputState>,
+    bulk_pattern_input:         Entity<InputState>,
     /// Field the bulk-selection pattern match is applied against, selected
     /// via the bulk-action bar's field dropdown.
-    bulk_pattern_field:          Rc<Cell<SelectionField>>,
+    bulk_pattern_field:         Rc<Cell<SelectionField>>,
     /// Last `ViewMenuState` passed to `cx.set_menus`.
     ///
     /// `cx.set_menus` replaces the whole native menu bar and, on macOS, tears
@@ -202,10 +186,10 @@ pub struct LibraryRootView {
     /// load) closes an open menu out from under the user and reads as
     /// flicker. Skip the rebuild when the checkmark-relevant state hasn't
     /// actually changed.
-    last_menu_state:             Option<ViewMenuState>,
+    last_menu_state:            Option<ViewMenuState>,
     /// The in-window menu bar shown in the title bar on Windows and Linux,
     /// which have no native menu bar. `None` on macOS.
-    menu_bar:                    Option<Entity<AppMenuBar>>,
+    menu_bar:                   Option<Entity<AppMenuBar>>,
 }
 
 /// What outlives the library window: the controllers, which run downloads and
@@ -216,10 +200,29 @@ pub(crate) struct Session {
     settings:                   Entity<SettingsController>,
     activity:                   Entity<ActivityController>,
     auth_state:                 Entity<AuthStateController>,
-    report_feature_bug_window:  Option<WindowHandle<Root>>,
-    about_window:               Option<WindowHandle<Root>>,
-    inspector_windows:          HashMap<Arc<str>, WindowHandle<Root>>,
+    settings_window:            WindowSlot,
+    about_window:               WindowSlot,
+    inspector_windows:          HashMap<Arc<str>, WindowSlot>,
     pending_inspector_restores: Vec<InspectorWindowPref>,
+}
+
+#[cfg(test)]
+impl Session {
+    /// A session over the given controllers, with no other windows open.
+    pub(crate) fn for_test(controller: Entity<LibraryController>,
+                           settings: Entity<SettingsController>,
+                           activity: Entity<ActivityController>,
+                           auth_state: Entity<AuthStateController>)
+                           -> Self {
+        Self { controller,
+               settings,
+               activity,
+               auth_state,
+               settings_window: WindowSlot::default(),
+               about_window: WindowSlot::default(),
+               inspector_windows: HashMap::new(),
+               pending_inspector_restores: Vec::new() }
+    }
 }
 
 impl LibraryRootView {
@@ -242,8 +245,8 @@ impl LibraryRootView {
                                 settings,
                                 activity,
                                 auth_state,
-                                report_feature_bug_window: None,
-                                about_window: None,
+                                settings_window: WindowSlot::default(),
+                                about_window: WindowSlot::default(),
                                 inspector_windows: HashMap::new(),
                                 pending_inspector_restores: inspector_windows::windows_to_reopen() };
         Self::attach(window, cx, session, startup_api_key)
@@ -255,8 +258,8 @@ impl LibraryRootView {
                   settings:                   self.settings.clone(),
                   activity:                   self.activity.clone(),
                   auth_state:                 self.auth_state.clone(),
-                  report_feature_bug_window:  self.report_feature_bug_window,
-                  about_window:               self.about_window,
+                  settings_window:            self.settings_window.clone(),
+                  about_window:               self.about_window.clone(),
                   inspector_windows:          self.inspector_windows.clone(),
                   pending_inspector_restores: self.pending_inspector_restores.clone(), }
     }
@@ -270,7 +273,7 @@ impl LibraryRootView {
                       settings,
                       activity,
                       auth_state,
-                      report_feature_bug_window,
+                      settings_window,
                       about_window,
                       inspector_windows,
                       pending_inspector_restores, } = session;
@@ -296,6 +299,9 @@ impl LibraryRootView {
                                                       misc.search_input.clone(),
                                                       catalog_view)
                              });
+
+        // An open Settings window draws the inputs wired above.
+        settings.update(cx, |_, cx| cx.notify());
 
         let entities = RootViewEntities { controller: controller.clone(),
                                           inspector:  inspector.clone(),
@@ -360,14 +366,12 @@ impl LibraryRootView {
                save_debounce: Debounce::new(),
                bounds_debounce: Debounce::new(),
                root_focus,
-               settings_window: None,
-               report_feature_bug_window,
+               settings_window,
                about_window,
                inspector_windows,
                pending_inspector_restores,
                search_input: misc.search_input,
                collection_name_input: misc.collection_name_input,
-               file_opener_extension_input: misc.file_opener_extension_input,
                publisher_search_input: misc.publisher_search_input,
                collection_search_input: misc.collection_search_input,
                bulk_pattern_input: misc.bulk_pattern_input,

@@ -255,6 +255,9 @@ pub struct SettingsController {
     rule_editor:                    RuleEditor,
     theme_editor_input:             Option<Entity<EditorState>>,
     theme_editor_error:             Option<String>,
+    /// Input state for the "add file opener" row; set by the root view after
+    /// creation.
+    file_opener_input:              Option<Entity<InputState>>,
 }
 
 impl SettingsController {
@@ -349,7 +352,8 @@ impl SettingsController {
                               text_scale_input: None,
                               rule_editor: RuleEditor::default(),
                               theme_editor_input: None,
-                              theme_editor_error: None };
+                              theme_editor_error: None,
+                              file_opener_input: None };
         ctrl.check_storage_path_exists(initial_path, cx);
         ctrl.refresh_page_data();
         ctrl
@@ -400,7 +404,8 @@ impl SettingsController {
                text_scale_input: None,
                rule_editor: RuleEditor::default(),
                theme_editor_input: None,
-               theme_editor_error: None }
+               theme_editor_error: None,
+               file_opener_input: None }
     }
 
     /// Updates the storage path draft field.
@@ -457,6 +462,6 @@ mod summaries;
 mod wiring;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 mod tests_rule_editor;

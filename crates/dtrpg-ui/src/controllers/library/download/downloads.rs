@@ -1,6 +1,8 @@
 //! Download queue management and request entry points.
 
-use super::super::collection_links::{link_into_collection, root_of};
+use dtrpg_core::data::storage::sanitize_path_component;
+
+use super::super::collection_links::{link_into_collection, root_of, unlink_from_collection};
 use super::super::*;
 
 impl LibraryController {
@@ -22,6 +24,69 @@ impl LibraryController {
             self.invalidate_cache();
             self.file_info_cache
                 .retain(|(entry_id, _), _| entry_id.as_ref() != id);
+            cx.emit(LibraryChanged);
+        }
+    }
+
+    /// Finds the file of entry `id` with `file_id` and `file_name`, both
+    /// together so a catalog refresh cannot point a stale request at another
+    /// file. Returns its index and where it is on disk: in the storage location
+    /// recorded when it was downloaded, under the name it was saved with, so a
+    /// later change to the placement rules or collections does not move it.
+    /// `None` when the file or its record is missing: nothing is guessed.
+    pub fn locate_file(&self, id: &str, file_id: &str, file_name: &str, storage: &StorageConfig)
+                       -> Option<(usize, PathBuf)> {
+        let item = self.item_by_id(id)?;
+        let ix = item.files
+                     .iter()
+                     .position(|f| f.id.as_ref() == file_id && f.name.as_ref() == file_name)?;
+        let location = self.library.file_location(id, file_name)?;
+        let root = storage.roots()
+                          .into_iter()
+                          .find(|root| root.name == location)?;
+        let path = StorageConfig::path_for_publisher_in(&root, &item.publisher)
+            .join(sanitize_path_component(file_name));
+        Some((ix, path))
+    }
+
+    /// Deletes one downloaded file of entry `id` and marks it not downloaded,
+    /// leaving the entry's other files and their records alone. Does nothing
+    /// if the file cannot be located (see [`Self::locate_file`]). A file
+    /// already gone from its recorded place is still marked. Its collection
+    /// links go once it is deleted. If the storage location itself is not
+    /// there, nothing changes and [`FileRemoveFailed`] is emitted.
+    pub fn remove_file_download(&mut self, id: &str, file_id: &str, file_name: &str,
+                                storage: &StorageConfig, cx: &mut Context<Self>) {
+        let Some((file_ix, path)) = self.locate_file(id, file_id, file_name, storage)
+        else {
+            return;
+        };
+        let root = root_of(&path).unwrap_or_else(|| storage.root_path());
+        // An unmounted drive makes the file look already deleted.
+        // ponytail: misses a mount point left behind as an empty folder.
+        if !root.is_dir() {
+            let message = t!("detail.file_remove_root_unavailable",
+                             name = file_name,
+                             path = root.display().to_string()).to_string();
+            cx.emit(FileRemoveFailed { message });
+            return;
+        }
+        if let Err(error) = std::fs::remove_file(&path)
+           && error.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!(%error, "remove download: could not delete the file");
+            return;
+        }
+        for collection in self.library.collections().iter() {
+            unlink_from_collection(&path, &root, &collection.name);
+        }
+        if self.library.clear_file_download(id, file_ix) {
+            self.library.forget_file(id, file_name);
+            self.refresh_root_title_counts();
+            self.refresh_section_counts();
+            self.invalidate_cache();
+            self.file_info_cache
+                .retain(|(entry_id, row), _| entry_id.as_ref() != id || *row != file_ix);
             cx.emit(LibraryChanged);
         }
     }

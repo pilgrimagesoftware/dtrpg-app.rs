@@ -38,49 +38,17 @@ impl LibraryRootView {
     /// when no element in the window's dispatch path currently owns focus)
     /// share one implementation.
     pub(crate) fn show_settings(&mut self, cx: &mut Context<Self>) {
-        let already_open = self.settings_window
-                               .map(|handle| {
-                                   handle.update(cx, |_, window, _| window.activate_window())
-                                         .is_ok()
-                               })
-                               .unwrap_or(false);
-        if !already_open {
-            self.settings.update(cx, |ctrl, cx| ctrl.open(cx));
-            let handle = open_settings_window(self.settings.clone(),
-                                              self.controller.clone(),
-                                              self.file_opener_extension_input.clone(),
-                                              cx);
-            self.settings_window = Some(handle);
-        }
-    }
-
-    /// Opens the "Report a Feature/Bug" window, or brings an already-open
-    /// one to front.
-    pub(crate) fn show_report_feature_bug(&mut self, cx: &mut Context<Self>) {
-        let already_open = self.report_feature_bug_window
-                               .map(|handle| {
-                                   handle.update(cx, |_, window, _| window.activate_window())
-                                         .is_ok()
-                               })
-                               .unwrap_or(false);
-        if !already_open {
-            let handle = open_report_feature_bug_window(cx);
-            self.report_feature_bug_window = Some(handle);
-        }
+        let settings = self.settings.clone();
+        let controller = self.controller.clone();
+        self.settings_window.show(cx, move |cx| {
+                                settings.update(cx, |ctrl, cx| ctrl.open(cx));
+                                open_settings_window(settings, controller, cx)
+                            });
     }
 
     /// Opens the About window, or brings an already-open one to front.
     pub(crate) fn show_about(&mut self, cx: &mut Context<Self>) {
-        let already_open = self.about_window
-                               .map(|handle| {
-                                   handle.update(cx, |_, window, _| window.activate_window())
-                                         .is_ok()
-                               })
-                               .unwrap_or(false);
-        if !already_open {
-            let handle = open_about_window(cx);
-            self.about_window = Some(handle);
-        }
+        self.about_window.show(cx, open_about_window);
     }
 
     /// Opens Settings on the Account tab with the email input focused.
@@ -91,17 +59,6 @@ impl LibraryRootView {
         self.settings
             .update(cx, |ctrl, cx| ctrl.request_email_focus_on_account_tab(cx));
         self.show_settings(cx);
-    }
-
-    /// Closes the settings window. Its file opener field reports to the view
-    /// that opened it, so it must not outlive that view.
-    pub(crate) fn close_settings_window(&mut self, cx: &mut Context<Self>) {
-        if let Some(window) = self.settings_window.take()
-           && window.update(cx, |_, window, _| window.remove_window())
-                    .is_ok()
-        {
-            self.settings.update(cx, |ctrl, cx| ctrl.close(cx));
-        }
     }
 
     /// The controller holding in-progress and recent operations.

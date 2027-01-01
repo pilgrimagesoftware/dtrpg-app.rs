@@ -45,6 +45,13 @@ impl SettingsController {
         cx.emit(SettingsChanged);
     }
 
+    /// Starts a pending row without the file dialog.
+    #[cfg(test)]
+    pub(crate) fn begin_file_opener_for_test(&mut self, cx: &mut Context<Self>) {
+        self.pending_file_opener = Some("/Applications/Viewer.app".into());
+        cx.notify();
+    }
+
     /// Cancels an in-progress "add file opener" flow without persisting
     /// anything.
     pub fn cancel_pending_file_opener(&mut self, cx: &mut Context<Self>) {

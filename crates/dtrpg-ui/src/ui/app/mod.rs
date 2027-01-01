@@ -6,8 +6,7 @@ use dtrpg_core::services::{
 };
 use dtrpg_core::util::sort::{SortDirection, SortMethod};
 use gpui::*;
-use gpui_kit::component::input::InputState;
-use gpui_kit::component::{Root, init};
+use gpui_kit::component::init;
 use rust_i18n::t;
 use tracing::warn;
 
@@ -15,6 +14,7 @@ use crate::controllers::library::LibraryController;
 use crate::controllers::settings::SettingsController;
 use crate::ui::actions::*;
 use crate::ui::windows::about::AboutWindowView;
+use crate::ui::windows::report_issue::open_report_issue;
 use crate::ui::windows::settings::SettingsWindowView;
 use crate::util::init::init_globals;
 
@@ -87,19 +87,13 @@ const SETTINGS_DEFAULT_SIZE: (Pixels, Pixels) = (px(900.), px(680.));
 /// close/reopen. Wires the window's close event to `SettingsController::close`
 /// so the panel-visibility state stays in sync even when the user closes the
 /// window via its native close control rather than Escape.
-///
-/// # Panics
-///
-/// Panics if the window cannot be opened.
-#[allow(clippy::expect_used)]
 pub fn open_settings_window(settings: Entity<SettingsController>,
-                            library: Entity<LibraryController>,
-                            file_opener_extension_input: Entity<InputState>, cx: &mut App)
-                            -> WindowHandle<Root> {
+                            library: Entity<LibraryController>, cx: &mut App)
+                            -> Opened {
     let settings_for_close = settings.clone();
     let window_size = Size { width:  SETTINGS_DEFAULT_SIZE.0,
                              height: SETTINGS_DEFAULT_SIZE.1, };
-    let (window, _view) = gpui_kit::open_window(
+    let opened = gpui_kit::open_window(
         WindowOptions {
             // `appears_transparent: true` hides the native opaque title
             // bar and title text (same pattern as the main library window's
@@ -140,33 +134,19 @@ pub fn open_settings_window(settings: Entity<SettingsController>,
                 settings_for_close.update(cx, |ctrl, cx| ctrl.close(cx));
                 true
             });
-            cx.new(|cx| {
-                SettingsWindowView::new(window, cx, settings, library, file_opener_extension_input)
-            })
+            cx.new(|cx| SettingsWindowView::new(window, cx, settings, library))
         },
-    )
-    .expect("failed to open settings window");
-    // See `open_library_window`'s matching comment: `gpui_kit::open_window`
-    // wraps the view in a `Root`, so the window's root entity type is
-    // always `Root`.
-    window.downcast::<Root>()
-          .expect("open_window's root entity is always Root")
+    );
+    rooted(opened, cx, |_, _, _| {})
 }
 
-/// Opens the About window as a separate, non-modal window (matching Knot's
-/// and Fernrohr's About window) rather than a dialog overlaid on the main
-/// library window.
-///
-/// # Panics
-///
-/// Panics if the window cannot be opened.
-#[allow(clippy::expect_used)]
 mod about;
 mod activity_window;
 mod cover_viewer;
 mod inspector_window;
 mod library_window;
 mod window_bounds;
+mod window_slot;
 
 pub use about::open_about_window;
 pub use activity_window::open_activity_window;
@@ -179,6 +159,8 @@ pub use window_bounds::{
     save_library_window_bounds, save_library_window_bounds_soon, save_settings_window_bounds,
     save_settings_window_bounds_soon,
 };
+pub use window_slot::Opened;
+pub(crate) use window_slot::{WindowSlot, rooted};
 
 /// Initializes the GPUI application and routes to the login or library window.
 ///
@@ -220,10 +202,9 @@ pub fn setup(cx: &mut App) {
     cx.on_action::<ShowLibrary>(|_, cx| show_library_window(cx));
     cx.on_action::<HideApplication>(|_, cx| cx.hide());
     cx.on_action::<HideOthers>(|_, cx| cx.hide_other_apps());
-    // About and "Report a Feature/Bug" open from the library view. Their
-    // element-level handlers sit on its root, so they only run while the
-    // library window has focus; these reach the same view from the Settings
-    // and other windows.
+    // About opens from the library view. Its element-level handler sits on that
+    // view's root, so it only runs while the library window has focus; this one
+    // reaches the same view from the Settings and other windows.
     cx.on_action::<About>(|_, cx| {
           let Some(view) = cx.try_global::<LibraryWindowHandle>()
                              .map(|h| h.view.clone())
@@ -232,14 +213,7 @@ pub fn setup(cx: &mut App) {
           };
           view.update(cx, |view, cx| view.show_about(cx));
       });
-    cx.on_action::<ReportFeatureBug>(|_, cx| {
-          let Some(view) = cx.try_global::<LibraryWindowHandle>()
-                             .map(|h| h.view.clone())
-          else {
-              return;
-          };
-          view.update(cx, |view, cx| view.show_report_feature_bug(cx));
-      });
+    cx.on_action::<ReportFeatureBug>(|_, cx| open_report_issue(cx));
     cx.on_action::<Minimize>(|_, cx| {
           if let Some(win) = cx.active_window() {
               win.update(cx, |_, window, _| window.minimize_window()).ok();

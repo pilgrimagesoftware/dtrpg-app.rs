@@ -58,6 +58,16 @@ The sidebar has these sections:
 The toolbar's search box filters the current section's titles as you type. It also finds items by tag and by
 other fields: see [Searching by field](#searching-by-field) below and [Tags]({{ '/latest/tags/' | relative_url }}).
 
+## Filtering with the filters column
+
+The filters column lists the values the titles on show have, with the number of titles beside each.
+Check a value to keep only the titles that have it.
+
+The sections are Availability, Type, System, Genre, Format, Location and Tags, and a section with no
+values is left out. Availability lists Downloaded, then Cloud. The other sections are alphabetical,
+ignoring capital letters; a value that starts with an accented letter comes after "z". A value keeps
+its place when its count changes or you check it.
+
 ## Searching by field
 
 Type a field, a colon and a value to keep only the items whose field has exactly that value. Capital letters

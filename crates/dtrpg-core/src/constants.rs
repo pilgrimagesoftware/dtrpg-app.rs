@@ -49,13 +49,12 @@ pub const SMART_PREVIEW_TITLE_LIMIT: usize = 50;
 
 /// Repository bug and feature reports are filed against, as `owner/name`.
 pub const REPORT_REPO: &str = "pilgrimagesoftware/dtrpg-app.rs";
-/// Most lines of the application log a report carries.
-pub const REPORT_LOG_TAIL_LINES: usize = 200;
-/// Most bytes read from the end of the application log for a report.
-pub const REPORT_LOG_TAIL_BYTES: usize = 24 * 1024;
-/// Most screenshots a report can name.
-pub const REPORT_MAX_SCREENSHOTS: usize = 5;
-/// Image extensions GitHub renders inline, which a report accepts.
-pub const REPORT_SCREENSHOT_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif"];
+/// What a report's title starts with, by kind. English: whoever triages reads
+/// them, and reporters may not be allowed to set labels.
+pub const REPORT_BUG_PREFIX: &str = "[Bug]";
+pub const REPORT_FEATURE_PREFIX: &str = "[Feature Request]";
+/// File name prefix of the rolling application log, and the name of the copy a
+/// report attaches.
+pub const REPORT_LOG_NAME: &str = "libri.log";
 /// Where a `gh` installed outside the PATH of a Finder-launched app lives.
-pub const GH_FALLBACK_PATHS: &[&str] = &["/opt/homebrew/bin/gh", "/usr/local/bin/gh"];
+pub const GH_FALLBACK_DIRS: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin"];

@@ -36,6 +36,12 @@ impl SettingsController {
         self.summary_page.key_input = Some(input);
     }
 
+    /// The Anthropic API key field, once the root view has attached it.
+    #[must_use]
+    pub(crate) fn anthropic_key_input(&self) -> Option<Entity<InputState>> {
+        self.summary_page.key_input.clone()
+    }
+
     /// Saves `key` as the Anthropic API key in the keychain, and returns
     /// whether it was saved, so the field can be cleared. An empty key is
     /// ignored: leaving the field alone must not remove a saved key. The key

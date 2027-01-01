@@ -9,6 +9,8 @@ mod collection_links;
 #[cfg(test)]
 mod downloads;
 #[cfg(test)]
+mod file_removal;
+#[cfg(test)]
 mod file_tags;
 #[cfg(test)]
 mod filter_values;
@@ -30,7 +32,7 @@ mod agent_requests;
 #[cfg(test)]
 mod startup;
 #[cfg(test)]
-mod support;
+pub(crate) mod support;
 #[cfg(test)]
 mod tags;
 #[cfg(test)]
